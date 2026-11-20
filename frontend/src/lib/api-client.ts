@@ -22,6 +22,7 @@ export type PlanResponse = components["schemas"]["PlanResponse"];
 export type PlanListResponse = components["schemas"]["PlanListResponse"];
 export type PlanGenerateRequest = components["schemas"]["PlanGenerateRequest"];
 export type PlannedBlockResponse = components["schemas"]["PlannedBlockResponse"];
+export type PlannedTaskResponse = components["schemas"]["PlannedTaskResponse"];
 export type ComparisonMetricsResponse = components["schemas"]["ComparisonMetricsResponse"];
 export type ScenarioRunRequest = components["schemas"]["ScenarioRunRequest"];
 export type ScenarioDetailResponse = components["schemas"]["ScenarioDetailResponse"];

@@ -10,16 +10,23 @@ import {
   PlanGenerateRequest,
 } from "@/lib/api-client";
 import { PageHeader } from "@/components/PageHeader";
+import { PlanExplanationDrawer } from "@/components/PlanExplanationDrawer";
+import { GanttTimeline } from "@/components/GanttTimeline";
+import { EmergencyReplanningWizard } from "@/components/EmergencyReplanningWizard";
 import {
   Play,
   TrendingDown,
   Cpu,
+  Sparkles,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function PlansPage() {
   const queryClient = useQueryClient();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
+  const [isExplanationOpen, setIsExplanationOpen] = useState(false);
+  const [isEmergencyOpen, setIsEmergencyOpen] = useState(false);
 
   // Generate form state
   const [generateForm, setGenerateForm] = useState<PlanGenerateRequest>({
@@ -72,13 +79,31 @@ export default function PlansPage() {
         badge="Section 4"
         description="Google OR-Tools CP-SAT constraint programming engine solving timetable conflicts, resource bounds, and cross-departmental block bundling"
         actions={
-          <button
-            onClick={() => setIsGenerateOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 transition"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            <span>Generate Plan (CP-SAT)</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {activePlanId && (
+              <button
+                onClick={() => setIsExplanationOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-600/20 px-3.5 py-1.5 text-xs font-semibold text-purple-300 shadow-sm hover:bg-purple-600/30 transition"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                <span>Explain This Plan</span>
+              </button>
+            )}
+            <button
+              onClick={() => setIsEmergencyOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/20 px-3.5 py-1.5 text-xs font-semibold text-red-300 shadow-sm hover:bg-red-600/30 transition"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+              <span>Emergency Replan</span>
+            </button>
+            <button
+              onClick={() => setIsGenerateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 transition"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Generate Plan (CP-SAT)</span>
+            </button>
+          </div>
         }
       />
 
@@ -267,11 +292,20 @@ export default function PlansPage() {
           {/* Comparison vs Siloed Baseline Card */}
           {planDetail.comparison && (
             <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-              <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
-                <TrendingDown className="h-4 w-4 text-emerald-400" />
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Multi-Departmental Optimization Impact vs Siloed Operations
-                </h2>
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center space-x-2">
+                  <TrendingDown className="h-4 w-4 text-emerald-400" />
+                  <h2 className="text-sm font-semibold text-slate-100">
+                    Multi-Departmental Optimization Impact vs Siloed Operations
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setIsExplanationOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-950/40 px-3 py-1 text-xs font-semibold text-purple-300 hover:bg-purple-900/40 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                  <span>Explain Rationale</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -307,6 +341,12 @@ export default function PlansPage() {
               </div>
             </div>
           )}
+
+          {/* Corridor Time-Space Gantt Diagram (Section 7) */}
+          <GanttTimeline
+            plan={planDetail}
+            corridorId={generateForm.corridor_id || "CORR-01"}
+          />
 
           {/* Scheduled Blocks & Tasks Breakdown */}
           <div className="space-y-4">
@@ -375,6 +415,19 @@ export default function PlansPage() {
           </div>
         </div>
       )}
+
+      {/* Plan Explanations Drawer (Section 6) */}
+      <PlanExplanationDrawer
+        planId={activePlanId || null}
+        isOpen={isExplanationOpen}
+        onClose={() => setIsExplanationOpen(false)}
+      />
+
+      {/* Emergency Interactive Replanning Wizard Modal (Section 8) */}
+      <EmergencyReplanningWizard
+        isOpen={isEmergencyOpen}
+        onClose={() => setIsEmergencyOpen(false)}
+      />
     </main>
   );
 }

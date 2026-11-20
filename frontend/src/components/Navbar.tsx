@@ -27,6 +27,7 @@ const navItems = [
   { href: "/bundles", label: "Bundling", icon: Layers },
   { href: "/plans", label: "Optimizer Plans", icon: Calendar },
   { href: "/scenarios", label: "What-If Scenarios", icon: GitBranch },
+  { href: "/replan", label: "Emergency Replan", icon: AlertTriangle },
 ];
 
 export function Navbar() {
