@@ -31,6 +31,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup and shutdown lifecycle."""
     settings = get_settings()
     logger.info("Starting UnityTrack API (env: %s)", settings.ENVIRONMENT)
+    try:
+        from app.database import Base, engine
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        logger.warning("Could not auto-create database tables on startup: %s", exc)
     yield
     logger.info("Stopping UnityTrack API")
 

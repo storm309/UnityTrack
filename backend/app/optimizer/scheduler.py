@@ -282,10 +282,19 @@ def solve_maintenance_schedule(
                 >= sum(t.duration_min * assign_vars[(t.id, w_id)] for t in eng_tasks)
             )
 
-        # TRD and SNT parallel duration requirements
-        for t in w_tasks:
-            if t.department != "ENGINEERING":
-                model.add(block_dur[w_id] >= t.duration_min * assign_vars[(t.id, w_id)])
+        # TRD and SNT: tasks with same asset_type must be sequential, different asset_types can be parallel
+        for dept in ["TRACTION", "SNT"]:
+            d_tasks = [t for t in w_tasks if t.department == dept]
+            if not d_tasks:
+                continue
+            by_asset: Dict[str, List[TaskItem]] = {}
+            for t in d_tasks:
+                by_asset.setdefault(t.asset_type, []).append(t)
+            for a_tasks in by_asset.values():
+                model.add(
+                    block_dur[w_id]
+                    >= sum(t.duration_min * assign_vars[(t.id, w_id)] for t in a_tasks)
+                )
 
     # Constraint 6: Task Time Window Constraints
     for w_id, w_tasks in tasks_by_window.items():
