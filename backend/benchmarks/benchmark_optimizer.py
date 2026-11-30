@@ -29,14 +29,14 @@ backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.optimizer.baseline import BaselinePlanResult, schedule_siloed_baseline
-from app.optimizer.bundling import SectionInfo, TaskItem
-from app.optimizer.scheduler import (
+from app.optimizer.baseline import BaselinePlanResult, schedule_siloed_baseline  # noqa: E402
+from app.optimizer.bundling import SectionInfo, TaskItem  # noqa: E402
+from app.optimizer.scheduler import (  # noqa: E402
     OptimizerPlanResult,
     SchedulerConfig,
     solve_maintenance_schedule,
 )
-from app.optimizer.validator import ValidationResult, validate_schedule
+from app.optimizer.validator import ValidationResult, validate_schedule  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("unitytrack.benchmarks")
@@ -424,7 +424,7 @@ def generate_markdown_report(results: List[TierBenchmarkResult]) -> str:
                 f"- **Problem Scale:** {r.num_tasks} maintenance tasks distributed across {r.num_sections} track sections over a {r.horizon_days}-day planning horizon ({r.horizon_days * 1440:,} minutes).",
                 f"- **Model Formulation:** **{r.num_variables:,}** CP-SAT decision variables bounded across **{r.active_windows:,}** timetable block possession windows.",
                 f"- **Computational Time:** Solved in **{r.solve_time_sec:.2f} seconds** on 4 CPU workers (well below the 30-second operational threshold).",
-                f"- **Quantitative Savings vs Siloed Operations:**",
+                "- **Quantitative Savings vs Siloed Operations:**",
                 f"  - **Line Possessions (Blocks):** Reduced from {r.baseline_blocks} to {r.optimized_blocks} blocks (**{r.blocks_saved} blocks saved, {r.block_reduction_pct:.1f}% reduction**).",
                 f"  - **Corridor Disruption:** Reduced from {r.baseline_disruption_min:,}m down to {r.optimized_disruption_min:,}m (**{r.disruption_savings_min:,} minutes saved, {r.disruption_savings_pct:.1f}% reduction**).",
                 f"  - **Cross-Departmental Synergies:** **{r.cross_department_blocks}** multi-department joint possessions (shared track block & 25 kV AC catenary power-off).",

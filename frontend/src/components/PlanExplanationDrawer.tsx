@@ -86,10 +86,10 @@ export function PlanExplanationDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/70 backdrop-blur-sm flex justify-end">
-      <div className="relative w-full max-w-4xl bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-md flex justify-end">
+      <div className="glass-modal relative w-full max-w-4xl h-full flex flex-col animate-in slide-in-from-right duration-200 border-y-0 border-r-0 rounded-none">
         {/* Drawer Header */}
-        <div className="p-5 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between">
+        <div className="p-5 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between">
           <div className="space-y-1">
             <div className="flex items-center space-x-2.5">
               <Sparkles className="h-5 w-5 text-emerald-400" />
@@ -126,22 +126,20 @@ export function PlanExplanationDrawer({
         <div className="flex border-b border-slate-800 bg-slate-950/40 px-5 text-xs font-medium">
           <button
             onClick={() => setActiveTab("recommendation")}
-            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${
-              activeTab === "recommendation"
-                ? "border-emerald-500 text-emerald-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
+            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${activeTab === "recommendation"
+              ? "border-emerald-500 text-emerald-400 font-semibold"
+              : "border-transparent text-slate-400 hover:text-slate-200"
+              }`}
           >
             <TrendingDown className="h-4 w-4" />
             <span>Recommendation Justification</span>
           </button>
           <button
             onClick={() => setActiveTab("bundles")}
-            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${
-              activeTab === "bundles"
-                ? "border-emerald-500 text-emerald-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
+            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${activeTab === "bundles"
+              ? "border-emerald-500 text-emerald-400 font-semibold"
+              : "border-transparent text-slate-400 hover:text-slate-200"
+              }`}
           >
             <Layers className="h-4 w-4" />
             <span>Bundle Explanations</span>
@@ -153,11 +151,10 @@ export function PlanExplanationDrawer({
           </button>
           <button
             onClick={() => setActiveTab("priority")}
-            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${
-              activeTab === "priority"
-                ? "border-emerald-500 text-emerald-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
+            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${activeTab === "priority"
+              ? "border-emerald-500 text-emerald-400 font-semibold"
+              : "border-transparent text-slate-400 hover:text-slate-200"
+              }`}
           >
             <Sliders className="h-4 w-4" />
             <span>Priority Attribution</span>
@@ -169,21 +166,19 @@ export function PlanExplanationDrawer({
           </button>
           <button
             onClick={() => setActiveTab("bottlenecks")}
-            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${
-              activeTab === "bottlenecks"
-                ? "border-emerald-500 text-emerald-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
+            className={`flex items-center gap-2 py-3 px-3 border-b-2 transition ${activeTab === "bottlenecks"
+              ? "border-emerald-500 text-emerald-400 font-semibold"
+              : "border-transparent text-slate-400 hover:text-slate-200"
+              }`}
           >
             <AlertTriangle className="h-4 w-4" />
             <span>Delay & Bottlenecks</span>
             {explanations?.delay_explanations && (
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] ${
-                  explanations.delay_explanations.length > 0
-                    ? "bg-amber-500/20 text-amber-400 font-bold"
-                    : "bg-slate-800 text-slate-400"
-                }`}
+                className={`rounded px-1.5 py-0.5 text-[10px] ${explanations.delay_explanations.length > 0
+                  ? "bg-amber-500/20 text-amber-400 font-bold"
+                  : "bg-slate-800 text-slate-400"
+                  }`}
               >
                 {explanations.delay_explanations.length}
               </span>
@@ -270,11 +265,10 @@ export function PlanExplanationDrawer({
 
                     <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-1">
                       <span className="text-[11px] text-slate-400 font-medium">Delayed Tasks</span>
-                      <div className={`text-xl font-bold font-mono ${
-                        explanations.recommendation.delayed_tasks_count === 0
-                          ? "text-emerald-400"
-                          : "text-amber-400"
-                      }`}>
+                      <div className={`text-xl font-bold font-mono ${explanations.recommendation.delayed_tasks_count === 0
+                        ? "text-emerald-400"
+                        : "text-amber-400"
+                        }`}>
                         {explanations.recommendation.delayed_tasks_count}
                       </div>
                       <p className="text-[10px] text-slate-500 font-mono">
@@ -338,21 +332,19 @@ export function PlanExplanationDrawer({
                     <div className="flex gap-2">
                       <button
                         onClick={() => setDepartmentFilter("ALL")}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
-                          departmentFilter === "ALL"
-                            ? "bg-slate-700 text-white"
-                            : "bg-slate-800/60 text-slate-400 hover:text-white"
-                        }`}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${departmentFilter === "ALL"
+                          ? "bg-slate-700 text-white"
+                          : "bg-slate-800/60 text-slate-400 hover:text-white"
+                          }`}
                       >
                         All
                       </button>
                       <button
                         onClick={() => setDepartmentFilter("CROSS")}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
-                          departmentFilter === "CROSS"
-                            ? "bg-purple-600/30 text-purple-300 border border-purple-500/40"
-                            : "bg-slate-800/60 text-slate-400 hover:text-white"
-                        }`}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${departmentFilter === "CROSS"
+                          ? "bg-purple-600/30 text-purple-300 border border-purple-500/40"
+                          : "bg-slate-800/60 text-slate-400 hover:text-white"
+                          }`}
                       >
                         Cross-Dept Only
                       </button>
@@ -457,11 +449,10 @@ export function PlanExplanationDrawer({
                         <button
                           key={band}
                           onClick={() => setPriorityBandFilter(band)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-medium transition ${
-                            priorityBandFilter === band
-                              ? "bg-slate-700 text-white font-bold"
-                              : "bg-slate-800/60 text-slate-400 hover:text-white"
-                          }`}
+                          className={`px-2 py-0.5 rounded text-[10px] font-medium transition ${priorityBandFilter === band
+                            ? "bg-slate-700 text-white font-bold"
+                            : "bg-slate-800/60 text-slate-400 hover:text-white"
+                            }`}
                         >
                           {band}
                         </button>

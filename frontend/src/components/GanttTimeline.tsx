@@ -214,9 +214,9 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
   const TOTAL_HEIGHT = sections.length * ROW_HEIGHT + HEADER_HEIGHT;
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-5 shadow-xl">
+    <div className="glass-panel space-y-4 rounded-2xl p-5 sm:p-6">
       {/* Header & Controls Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
             <Train className="h-5 w-5 text-emerald-400" />

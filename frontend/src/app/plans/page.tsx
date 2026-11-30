@@ -28,7 +28,6 @@ export default function PlansPage() {
   const [isExplanationOpen, setIsExplanationOpen] = useState(false);
   const [isEmergencyOpen, setIsEmergencyOpen] = useState(false);
 
-  // Generate form state
   const [generateForm, setGenerateForm] = useState<PlanGenerateRequest>({
     name: "Master Corridor 7-Day Plan",
     corridor_id: "CORR-01",
@@ -49,7 +48,6 @@ export default function PlansPage() {
     queryFn: getCorridors,
   });
 
-  // Default to first plan if none selected
   const activePlanId = selectedPlanId || plansData?.plans[0]?.id;
 
   const { data: planDetail } = useQuery({
@@ -79,26 +77,26 @@ export default function PlansPage() {
         badge="Section 4"
         description="Google OR-Tools CP-SAT constraint programming engine solving timetable conflicts, resource bounds, and cross-departmental block bundling"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {activePlanId && (
               <button
                 onClick={() => setIsExplanationOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-600/20 px-3.5 py-1.5 text-xs font-semibold text-purple-300 shadow-sm hover:bg-purple-600/30 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/15 px-3.5 py-2 text-xs font-semibold text-purple-200 backdrop-blur-md hover:bg-purple-500/25 transition"
               >
-                <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                <Sparkles className="h-3.5 w-3.5 text-purple-300" />
                 <span>Explain This Plan</span>
               </button>
             )}
             <button
               onClick={() => setIsEmergencyOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/20 px-3.5 py-1.5 text-xs font-semibold text-red-300 shadow-sm hover:bg-red-600/30 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200 backdrop-blur-md hover:bg-rose-500/25 transition"
             >
-              <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+              <AlertTriangle className="h-3.5 w-3.5 text-rose-300" />
               <span>Emergency Replan</span>
             </button>
             <button
               onClick={() => setIsGenerateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:from-emerald-500 hover:to-teal-500 transition"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Generate Plan (CP-SAT)</span>
@@ -109,16 +107,16 @@ export default function PlansPage() {
 
       {/* Generate Plan Modal */}
       {isGenerateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4">
+          <div className="glass-modal w-full max-w-lg rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div className="flex items-center space-x-2">
                 <Cpu className="h-4 w-4 text-emerald-400" />
                 <h2 className="text-sm font-semibold text-white">CP-SAT Optimizer Run</h2>
               </div>
               <button
                 onClick={() => setIsGenerateOpen(false)}
-                className="text-slate-400 hover:text-white text-xs"
+                className="text-slate-400 hover:text-white text-xs rounded-lg px-2 py-1 hover:bg-white/[0.08]"
               >
                 Close
               </button>
@@ -126,25 +124,25 @@ export default function PlansPage() {
 
             <form onSubmit={handleGenerateSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Plan Name</label>
+                <label className="block text-slate-300 mb-1">Plan Name</label>
                 <input
                   type="text"
                   required
                   value={generateForm.name || ""}
                   onChange={(e) => setGenerateForm({ ...generateForm, name: e.target.value })}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                  className="glass-input w-full rounded-xl p-2.5"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Target Corridor</label>
+                  <label className="block text-slate-300 mb-1">Target Corridor</label>
                   <select
                     value={generateForm.corridor_id || ""}
                     onChange={(e) =>
                       setGenerateForm({ ...generateForm, corridor_id: e.target.value })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                    className="glass-input w-full rounded-xl p-2.5"
                   >
                     {corridors?.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -154,7 +152,7 @@ export default function PlansPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Time Limit (Seconds)</label>
+                  <label className="block text-slate-300 mb-1">Time Limit (Seconds)</label>
                   <input
                     type="number"
                     min={5}
@@ -166,14 +164,14 @@ export default function PlansPage() {
                         time_limit_seconds: Number(e.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Disruption Weight</label>
+                  <label className="block text-slate-300 mb-1">Disruption Weight</label>
                   <input
                     type="number"
                     step={0.5}
@@ -186,11 +184,11 @@ export default function PlansPage() {
                         weight_disruption_minutes: Number(e.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Block Penalty Weight</label>
+                  <label className="block text-slate-300 mb-1">Block Penalty Weight</label>
                   <input
                     type="number"
                     step={0.5}
@@ -203,13 +201,13 @@ export default function PlansPage() {
                         weight_num_blocks: Number(e.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
               </div>
 
               <div className="pt-1">
-                <label className="flex items-center space-x-2 text-slate-300 cursor-pointer">
+                <label className="flex items-center space-x-2 text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={generateForm.allow_adjacent_sections}
@@ -219,24 +217,24 @@ export default function PlansPage() {
                         allow_adjacent_sections: e.target.checked,
                       })
                     }
-                    className="rounded border-slate-700 text-emerald-600 focus:ring-0"
+                    className="rounded border-white/20 text-emerald-500 focus:ring-0"
                   />
                   <span>Allow Adjacent Track Section Bundling</span>
                 </label>
               </div>
 
-              <div className="pt-2 flex justify-end space-x-2 border-t border-slate-800">
+              <div className="pt-3 flex justify-end space-x-2 border-t border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setIsGenerateOpen(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800 transition"
+                  className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-slate-200 hover:bg-white/[0.1] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={generateMutation.isPending}
-                  className="rounded-lg bg-emerald-600 px-4 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 transition"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-semibold text-white hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 transition"
                 >
                   {generateMutation.isPending ? "Solving CP-SAT..." : "Solve & Save Plan"}
                 </button>
@@ -254,20 +252,20 @@ export default function PlansPage() {
             <button
               key={p.id}
               onClick={() => setSelectedPlanId(p.id)}
-              className={`rounded-xl border p-4 text-left transition ${
+              className={`rounded-2xl p-4 text-left transition-all backdrop-blur-xl border ${
                 isSelected
-                  ? "border-emerald-500/50 bg-emerald-950/20 shadow-md"
-                  : "border-slate-800 bg-slate-900/40 hover:bg-slate-900/70"
+                  ? "border-emerald-400/50 bg-emerald-500/10 shadow-[0_0_28px_rgba(16,185,129,0.18)]"
+                  : "glass-card"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-emerald-400">{p.id}</span>
-                <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
+                <span className="font-mono text-xs font-bold text-emerald-300">{p.id}</span>
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/30">
                   {p.status}
                 </span>
               </div>
-              <h3 className="mt-1 font-semibold text-sm text-slate-200">{p.name}</h3>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-mono text-slate-400 pt-2 border-t border-slate-800/80">
+              <h3 className="mt-1.5 font-semibold text-sm text-slate-100">{p.name}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-mono text-slate-400 pt-2.5 border-t border-white/[0.08]">
                 <div>
                   Blocks: <span className="text-white font-bold">{p.total_blocks}</span>
                 </div>
@@ -278,7 +276,7 @@ export default function PlansPage() {
                   Scheduled: <span className="text-white font-bold">{p.tasks_scheduled} tasks</span>
                 </div>
                 <div>
-                  Violations: <span className="text-emerald-400 font-bold">0 (Valid)</span>
+                  Violations: <span className="text-emerald-300 font-bold">0 (Valid)</span>
                 </div>
               </div>
             </button>
@@ -289,10 +287,9 @@ export default function PlansPage() {
       {/* Selected Plan Details & Baseline Comparison */}
       {planDetail && (
         <div className="space-y-6">
-          {/* Comparison vs Siloed Baseline Card */}
           {planDetail.comparison && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
                 <div className="flex items-center space-x-2">
                   <TrendingDown className="h-4 w-4 text-emerald-400" />
                   <h2 className="text-sm font-semibold text-slate-100">
@@ -301,40 +298,41 @@ export default function PlansPage() {
                 </div>
                 <button
                   onClick={() => setIsExplanationOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-950/40 px-3 py-1 text-xs font-semibold text-purple-300 hover:bg-purple-900/40 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25 transition"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-purple-300" />
                   <span>Explain Rationale</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <div className="glass-card rounded-xl p-4">
                   <span className="text-xs text-slate-400">Track Line Blocks Saved</span>
-                  <div className="mt-1 text-2xl font-bold text-emerald-400 font-mono">
+                  <div className="mt-1.5 text-2xl font-bold text-emerald-300 font-mono">
                     {planDetail.comparison.block_reduction_count} blocks
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500 font-mono">
+                  <p className="mt-1 text-[11px] text-slate-400 font-mono">
                     {planDetail.comparison.block_reduction_pct.toFixed(1)}% reduction in line possessions
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <div className="glass-card rounded-xl p-4">
                   <span className="text-xs text-slate-400">Total Disruption Minutes Saved</span>
-                  <div className="mt-1 text-2xl font-bold text-blue-400 font-mono">
+                  <div className="mt-1.5 text-2xl font-bold text-cyan-300 font-mono">
                     {planDetail.comparison.disruption_savings_min} min
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500 font-mono">
-                    From {planDetail.comparison.baseline_disruption_min}m down to {planDetail.comparison.optimized_disruption_min}m
+                  <p className="mt-1 text-[11px] text-slate-400 font-mono">
+                    From {planDetail.comparison.baseline_disruption_min}m down to{" "}
+                    {planDetail.comparison.optimized_disruption_min}m
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <div className="glass-card rounded-xl p-4">
                   <span className="text-xs text-slate-400">Baseline vs Optimized Blocks</span>
-                  <div className="mt-1 text-2xl font-bold text-amber-400 font-mono">
+                  <div className="mt-1.5 text-2xl font-bold text-amber-300 font-mono">
                     {planDetail.comparison.baseline_blocks} → {planDetail.comparison.optimized_blocks}
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500 font-mono">
+                  <p className="mt-1 text-[11px] text-slate-400 font-mono">
                     {planDetail.metrics.tasks_scheduled} tasks scheduled without violations
                   </p>
                 </div>
@@ -342,53 +340,56 @@ export default function PlansPage() {
             </div>
           )}
 
-          {/* Corridor Time-Space Gantt Diagram (Section 7) */}
+          {/* Corridor Time-Space Gantt Diagram */}
           <GanttTimeline
             plan={planDetail}
             corridorId={generateForm.corridor_id || "CORR-01"}
           />
 
           {/* Scheduled Blocks & Tasks Breakdown */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white">
                 Scheduled Maintenance Blocks ({planDetail.planned_blocks.length})
               </h2>
               <span className="text-xs font-mono text-slate-400">
-                Solve time: {planDetail.metrics.solve_time_seconds.toFixed(2)}s | Disruption: {planDetail.metrics.total_disruption_minutes}m
+                Solve time: {planDetail.metrics.solve_time_seconds.toFixed(2)}s | Disruption:{" "}
+                {planDetail.metrics.total_disruption_minutes}m
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/30">
+            <div className="glass-panel rounded-2xl overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-slate-950/70 text-slate-400">
+                <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Block ID</th>
-                    <th className="px-4 py-3 font-semibold">Section</th>
-                    <th className="px-4 py-3 font-semibold">Time Window</th>
-                    <th className="px-4 py-3 font-semibold">Duration</th>
-                    <th className="px-4 py-3 font-semibold">Blocks Granted</th>
-                    <th className="px-4 py-3 font-semibold">Assigned Tasks ({planDetail.metrics.tasks_scheduled})</th>
+                    <th className="px-4 py-3.5 font-semibold">Block ID</th>
+                    <th className="px-4 py-3.5 font-semibold">Section</th>
+                    <th className="px-4 py-3.5 font-semibold">Time Window</th>
+                    <th className="px-4 py-3.5 font-semibold">Duration</th>
+                    <th className="px-4 py-3.5 font-semibold">Blocks Granted</th>
+                    <th className="px-4 py-3.5 font-semibold">
+                      Assigned Tasks ({planDetail.metrics.tasks_scheduled})
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 font-mono">
+                <tbody className="divide-y divide-white/[0.06] font-mono">
                   {planDetail.planned_blocks.map((blk) => (
-                    <tr key={blk.id} className="hover:bg-slate-900/50 transition">
-                      <td className="px-4 py-3 font-bold text-emerald-400">{blk.id}</td>
+                    <tr key={blk.id} className="hover:bg-white/[0.04] transition">
+                      <td className="px-4 py-3 font-bold text-emerald-300">{blk.id}</td>
                       <td className="px-4 py-3 text-slate-300">{blk.section_id}</td>
                       <td className="px-4 py-3 text-slate-400">
                         {blk.start_min}m → {blk.end_min}m (Day {Math.floor(blk.start_min / 1440) + 1})
                       </td>
-                      <td className="px-4 py-3 text-slate-200 font-bold">{blk.duration_min}m</td>
+                      <td className="px-4 py-3 text-white font-bold">{blk.duration_min}m</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1 font-sans">
                           {blk.requires_track_block && (
-                            <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-400">
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300 border border-amber-400/25">
                               Track Block
                             </span>
                           )}
                           {blk.requires_power_off && (
-                            <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-400">
+                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-300 border border-sky-400/25">
                               Power Off
                             </span>
                           )}
@@ -400,7 +401,7 @@ export default function PlansPage() {
                             <span
                               key={t.task_id}
                               title={t.title}
-                              className="inline-flex items-center rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-200"
+                              className="inline-flex items-center rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-slate-200"
                             >
                               [{t.department}] {t.task_id}
                             </span>
@@ -416,14 +417,12 @@ export default function PlansPage() {
         </div>
       )}
 
-      {/* Plan Explanations Drawer (Section 6) */}
       <PlanExplanationDrawer
         planId={activePlanId || null}
         isOpen={isExplanationOpen}
         onClose={() => setIsExplanationOpen(false)}
       />
 
-      {/* Emergency Interactive Replanning Wizard Modal (Section 8) */}
       <EmergencyReplanningWizard
         isOpen={isEmergencyOpen}
         onClose={() => setIsEmergencyOpen(false)}

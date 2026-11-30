@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     # Explanation engine settings
     ENABLE_LLM_POLISHING: bool = False
+    GEMINI_API_KEY: str = ""
+    LLM_MODEL: str = "gemini-2.5-flash"
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
@@ -35,7 +37,7 @@ class Settings(BaseSettings):
         return v
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",

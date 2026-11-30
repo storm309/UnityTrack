@@ -25,7 +25,6 @@ export default function TasksPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Form State
   const [formData, setFormData] = useState<Partial<TaskCreate>>({
     id: "TASK-099",
     title: "",
@@ -95,11 +94,11 @@ export default function TasksPage() {
   });
 
   const filteredTasks = tasks?.filter((t) => {
-    const matchesSearch =
+    return (
       t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.asset_type.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
+      t.asset_type.toLowerCase().includes(searchQuery.toLowerCase())
+    );
   });
 
   const handleCreateSubmit = (e: React.FormEvent) => {
@@ -115,23 +114,24 @@ export default function TasksPage() {
     switch (dept) {
       case "ENGINEERING":
         return (
-          <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 border border-amber-400/25">
             <Wrench className="h-3 w-3" />
             Engineering
           </span>
         );
       case "TRD":
+      case "TRACTION":
         return (
-          <span className="inline-flex items-center gap-1 rounded bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400 border border-sky-500/20">
+          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300 border border-sky-400/25">
             <Zap className="h-3 w-3" />
             Traction (TRD)
           </span>
         );
       case "SNT":
         return (
-          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
             <Shield className="h-3 w-3" />
-            Signal & Telecom
+            Signal &amp; Telecom
           </span>
         );
       default:
@@ -148,7 +148,7 @@ export default function TasksPage() {
         actions={
           <button
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:from-blue-500 hover:to-cyan-500 transition"
           >
             <Plus className="h-4 w-4" />
             <span>Create Task</span>
@@ -157,23 +157,22 @@ export default function TasksPage() {
       />
 
       {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+      <div className="glass-panel rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-400">
             <Filter className="h-3.5 w-3.5" />
             <span>Filter:</span>
           </div>
 
-          {/* Department filter */}
           <div className="flex items-center space-x-1">
             {["", "ENGINEERING", "TRD", "SNT"].map((dept) => (
               <button
                 key={dept}
                 onClick={() => setDepartmentFilter(dept)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
                   departmentFilter === dept
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-950/60 text-slate-400 hover:text-white border border-slate-800"
+                    ? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/35"
+                    : "bg-white/[0.04] text-slate-400 hover:text-white border border-white/[0.08]"
                 }`}
               >
                 {dept === "" ? "All Departments" : dept}
@@ -181,11 +180,10 @@ export default function TasksPage() {
             ))}
           </div>
 
-          {/* Section filter */}
           <select
             value={sectionFilter}
             onChange={(e) => setSectionFilter(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-xs text-slate-300 focus:outline-none"
+            className="glass-input rounded-xl px-3 py-1.5 text-xs"
           >
             <option value="">All Sections</option>
             {sections?.map((sec) => (
@@ -196,7 +194,6 @@ export default function TasksPage() {
           </select>
         </div>
 
-        {/* Search */}
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
@@ -204,29 +201,29 @@ export default function TasksPage() {
             placeholder="Search task title, ID or asset..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full md:w-64 rounded-lg border border-slate-800 bg-slate-950/70 pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+            className="glass-input w-full md:w-64 rounded-xl pl-9 pr-3 py-1.5 text-xs"
           />
         </div>
       </div>
 
       {/* Tasks Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/30">
+      <div className="glass-panel rounded-2xl overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-slate-950/70 text-slate-400">
+          <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
             <tr>
-              <th className="px-4 py-3 font-semibold">Task ID</th>
-              <th className="px-4 py-3 font-semibold">Department</th>
-              <th className="px-4 py-3 font-semibold">Task Description</th>
-              <th className="px-4 py-3 font-semibold">Section</th>
-              <th className="px-4 py-3 font-semibold">Duration</th>
-              <th className="px-4 py-3 font-semibold">Criticality</th>
-              <th className="px-4 py-3 font-semibold">Severity</th>
-              <th className="px-4 py-3 font-semibold">Block Type</th>
-              <th className="px-4 py-3 font-semibold">Crew</th>
-              <th className="px-4 py-3 font-semibold">Actions</th>
+              <th className="px-4 py-3.5 font-semibold">Task ID</th>
+              <th className="px-4 py-3.5 font-semibold">Department</th>
+              <th className="px-4 py-3.5 font-semibold">Task Description</th>
+              <th className="px-4 py-3.5 font-semibold">Section</th>
+              <th className="px-4 py-3.5 font-semibold">Duration</th>
+              <th className="px-4 py-3.5 font-semibold">Criticality</th>
+              <th className="px-4 py-3.5 font-semibold">Severity</th>
+              <th className="px-4 py-3.5 font-semibold">Block Type</th>
+              <th className="px-4 py-3.5 font-semibold">Crew</th>
+              <th className="px-4 py-3.5 font-semibold">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60">
+          <tbody className="divide-y divide-white/[0.06]">
             {isLoading ? (
               <tr>
                 <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
@@ -235,24 +232,28 @@ export default function TasksPage() {
               </tr>
             ) : filteredTasks && filteredTasks.length > 0 ? (
               filteredTasks.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-900/50 transition">
-                  <td className="px-4 py-3 font-mono font-bold text-blue-400">{t.id}</td>
+                <tr key={t.id} className="hover:bg-white/[0.04] transition">
+                  <td className="px-4 py-3 font-mono font-bold text-cyan-300">{t.id}</td>
                   <td className="px-4 py-3">{getDeptBadge(t.department)}</td>
-                  <td className="px-4 py-3 font-medium text-slate-200 max-w-xs truncate" title={t.title}>
+                  <td className="px-4 py-3 font-medium text-slate-100 max-w-xs truncate" title={t.title}>
                     {t.title}
-                    <div className="text-[10px] text-slate-500 font-mono">Asset: {t.asset_type}</div>
+                    <div className="text-[10px] text-slate-400 font-mono">Asset: {t.asset_type}</div>
                   </td>
                   <td className="px-4 py-3 font-mono text-slate-300">{t.section_id}</td>
                   <td className="px-4 py-3 font-mono text-slate-300">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-slate-500" />
+                      <Clock className="h-3 w-3 text-slate-400" />
                       {t.duration_min}m
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-block font-mono font-bold ${
-                        t.criticality >= 4 ? "text-rose-400" : t.criticality === 3 ? "text-amber-400" : "text-slate-400"
+                        t.criticality >= 4
+                          ? "text-rose-400"
+                          : t.criticality === 3
+                          ? "text-amber-300"
+                          : "text-slate-400"
                       }`}
                     >
                       {t.criticality}/5
@@ -270,19 +271,19 @@ export default function TasksPage() {
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-0.5">
                       {t.requires_track_block && (
-                        <span className="text-[10px] text-amber-400 font-mono">Line Block</span>
+                        <span className="text-[10px] text-amber-300 font-mono">Line Block</span>
                       )}
                       {t.requires_power_off && (
-                        <span className="text-[10px] text-sky-400 font-mono">Power Off</span>
+                        <span className="text-[10px] text-sky-300 font-mono">Power Off</span>
                       )}
                       {!t.requires_track_block && !t.requires_power_off && (
-                        <span className="text-[10px] text-slate-500 font-mono">Cess Work</span>
+                        <span className="text-[10px] text-slate-400 font-mono">Cess Work</span>
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-slate-300">
                     <span className="inline-flex items-center gap-1">
-                      <Users className="h-3 w-3 text-slate-500" />
+                      <Users className="h-3 w-3 text-slate-400" />
                       {t.crew_needed}
                     </span>
                   </td>
@@ -290,7 +291,7 @@ export default function TasksPage() {
                     <button
                       onClick={() => deleteMutation.mutate(t.id)}
                       disabled={deleteMutation.isPending}
-                      className="text-slate-500 hover:text-rose-400 transition"
+                      className="text-slate-400 hover:text-rose-400 transition"
                       title="Delete Task"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -300,7 +301,7 @@ export default function TasksPage() {
               ))
             ) : (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                   No tasks found matching filter.
                 </td>
               </tr>
@@ -311,20 +312,20 @@ export default function TasksPage() {
 
       {/* Create Task Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4">
+          <div className="glass-modal w-full max-w-lg rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <h2 className="text-base font-semibold text-white">Create Maintenance Task</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-white rounded-lg p-1 hover:bg-white/[0.08]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-300">
+              <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 p-3 text-xs text-rose-200">
                 {formError}
               </div>
             )}
@@ -332,17 +333,17 @@ export default function TasksPage() {
             <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Task ID</label>
+                  <label className="block text-slate-300 mb-1">Task ID</label>
                   <input
                     type="text"
                     required
                     value={formData.id || ""}
                     onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                    className="glass-input w-full rounded-xl p-2.5"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Department</label>
+                  <label className="block text-slate-300 mb-1">Department</label>
                   <select
                     value={formData.department}
                     onChange={(e) =>
@@ -351,34 +352,34 @@ export default function TasksPage() {
                         department: e.target.value as "ENGINEERING" | "TRD" | "SNT",
                       })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                    className="glass-input w-full rounded-xl p-2.5"
                   >
                     <option value="ENGINEERING">Engineering (Civil/Track)</option>
                     <option value="TRD">Traction (TRD/OHE)</option>
-                    <option value="SNT">Signal & Telecom (S&T)</option>
+                    <option value="SNT">Signal &amp; Telecom (S&amp;T)</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Task Title / Description</label>
+                <label className="block text-slate-300 mb-1">Task Title / Description</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. [ENG] Rail Weld Defect Ultrasonic Repair"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                  className="glass-input w-full rounded-xl p-2.5"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Section ID</label>
+                  <label className="block text-slate-300 mb-1">Section ID</label>
                   <select
                     value={formData.section_id}
                     onChange={(e) => setFormData({ ...formData, section_id: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                    className="glass-input w-full rounded-xl p-2.5"
                   >
                     {sections?.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -388,19 +389,19 @@ export default function TasksPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Asset Type</label>
+                  <label className="block text-slate-300 mb-1">Asset Type</label>
                   <input
                     type="text"
                     value={formData.asset_type}
                     onChange={(e) => setFormData({ ...formData, asset_type: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                    className="glass-input w-full rounded-xl p-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Duration (min)</label>
+                  <label className="block text-slate-300 mb-1">Duration (min)</label>
                   <input
                     type="number"
                     min={15}
@@ -409,11 +410,11 @@ export default function TasksPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, duration_min: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Criticality (1-5)</label>
+                  <label className="block text-slate-300 mb-1">Criticality (1-5)</label>
                   <input
                     type="number"
                     min={1}
@@ -422,11 +423,11 @@ export default function TasksPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, criticality: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Severity (1-5)</label>
+                  <label className="block text-slate-300 mb-1">Severity (1-5)</label>
                   <input
                     type="number"
                     min={1}
@@ -435,49 +436,49 @@ export default function TasksPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, defect_severity: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                    className="glass-input w-full rounded-xl p-2.5 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="flex items-center space-x-2 rounded-lg border border-slate-800 bg-slate-950 p-2.5 cursor-pointer">
+                <label className="flex items-center space-x-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 cursor-pointer hover:bg-white/[0.06]">
                   <input
                     type="checkbox"
                     checked={formData.requires_track_block}
                     onChange={(e) =>
                       setFormData({ ...formData, requires_track_block: e.target.checked })
                     }
-                    className="rounded border-slate-700 text-blue-600 focus:ring-0"
+                    className="rounded border-white/20 text-cyan-500 focus:ring-0"
                   />
-                  <span className="text-slate-300">Requires Track Line Block</span>
+                  <span className="text-slate-200">Requires Track Line Block</span>
                 </label>
 
-                <label className="flex items-center space-x-2 rounded-lg border border-slate-800 bg-slate-950 p-2.5 cursor-pointer">
+                <label className="flex items-center space-x-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 cursor-pointer hover:bg-white/[0.06]">
                   <input
                     type="checkbox"
                     checked={formData.requires_power_off}
                     onChange={(e) =>
                       setFormData({ ...formData, requires_power_off: e.target.checked })
                     }
-                    className="rounded border-slate-700 text-blue-600 focus:ring-0"
+                    className="rounded border-white/20 text-cyan-500 focus:ring-0"
                   />
-                  <span className="text-slate-300">Requires TRD Power Off</span>
+                  <span className="text-slate-200">Requires TRD Power Off</span>
                 </label>
               </div>
 
-              <div className="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-2 pt-3 border-t border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800 transition"
+                  className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-slate-200 hover:bg-white/[0.1] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-lg bg-blue-600 px-4 py-1.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50 transition"
+                  className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2 font-semibold text-white hover:from-blue-500 hover:to-cyan-500 disabled:opacity-50 transition"
                 >
                   {createMutation.isPending ? "Creating..." : "Save Task"}
                 </button>

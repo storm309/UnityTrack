@@ -32,7 +32,6 @@ export default function ScenariosPage() {
   const [comparisonResult, setComparisonResult] = useState<ScenarioComparisonResponse | null>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
 
-  // Form State
   const [scenarioName, setScenarioName] = useState("Engineering Crew Crunch (Capacity=2)");
   const [scenarioDesc, setScenarioDesc] = useState("Simulate shortage of civil track maintenance gangs");
   const [engCap, setEngCap] = useState(2);
@@ -167,10 +166,10 @@ export default function ScenariosPage() {
         badge="Section 5"
         description="Simulate real-world operational disruptions: labor bottlenecks, timetable train traffic surges, speed restrictions, and weather storm windows"
         actions={
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setIsRunModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-cyan-500 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(8,145,178,0.35)] hover:from-cyan-500 hover:to-blue-500 transition"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Simulate New Scenario</span>
@@ -178,7 +177,7 @@ export default function ScenariosPage() {
             <button
               onClick={handleCompareClick}
               disabled={selectedScenarioIds.length === 0 || compareMutation.isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-purple-500 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-4 py-2 text-xs font-semibold text-purple-200 hover:bg-purple-500/30 disabled:opacity-50 backdrop-blur-md transition"
             >
               <Scale className="h-3.5 w-3.5" />
               <span>Compare Selected ({selectedScenarioIds.length})</span>
@@ -200,14 +199,14 @@ export default function ScenariosPage() {
             setHasEmergency(false);
             setIsRunModalOpen(true);
           }}
-          className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-left hover:border-cyan-500/50 hover:bg-slate-900/70 transition"
+          className="glass-card rounded-2xl p-4 text-left"
         >
-          <div className="flex items-center gap-2 text-cyan-400 font-semibold text-xs">
+          <div className="flex items-center gap-2 text-cyan-300 font-semibold text-xs">
             <Users className="h-4 w-4" />
             <span>Severe Crew Bottleneck</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-400 leading-tight">
-            Force maximum 1 gang each for Track & TRD works
+          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
+            Force maximum 1 gang each for Track &amp; TRD works
           </p>
         </button>
 
@@ -225,13 +224,13 @@ export default function ScenariosPage() {
             setHasEmergency(false);
             setIsRunModalOpen(true);
           }}
-          className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-left hover:border-blue-500/50 hover:bg-slate-900/70 transition"
+          className="glass-card rounded-2xl p-4 text-left"
         >
-          <div className="flex items-center gap-2 text-blue-400 font-semibold text-xs">
+          <div className="flex items-center gap-2 text-blue-300 font-semibold text-xs">
             <CloudRain className="h-4 w-4" />
             <span>Section Closure (SEC-02)</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-400 leading-tight">
+          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
             12-hour block closure due to weather flood alerts
           </p>
         </button>
@@ -250,13 +249,13 @@ export default function ScenariosPage() {
             setEmergencySection("SEC-01");
             setIsRunModalOpen(true);
           }}
-          className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-left hover:border-rose-500/50 hover:bg-slate-900/70 transition"
+          className="glass-card rounded-2xl p-4 text-left"
         >
-          <div className="flex items-center gap-2 text-rose-400 font-semibold text-xs">
+          <div className="flex items-center gap-2 text-rose-300 font-semibold text-xs">
             <AlertTriangle className="h-4 w-4" />
             <span>Emergency Defect Injection</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-400 leading-tight">
+          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
             Inject emergency task with Criticality 5 into active timetable
           </p>
         </button>
@@ -264,16 +263,16 @@ export default function ScenariosPage() {
 
       {/* Multi-Scenario Side-by-Side Comparison Matrix */}
       {comparisonResult && (
-        <div className="rounded-xl border border-purple-500/30 bg-purple-950/20 p-5 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-purple-500/20 pb-3">
+        <div className="glass-panel rounded-2xl border-purple-400/30 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center space-x-2">
-              <Scale className="h-4 w-4 text-purple-400" />
+              <Scale className="h-4 w-4 text-purple-300" />
               <h2 className="text-sm font-semibold text-white">
                 Multi-Scenario Comparative Decision Matrix ({comparisonResult.scenarios_evaluated} Evaluated)
               </h2>
             </div>
             {comparisonResult.best_scenario_name && (
-              <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
                 <Award className="h-4 w-4" />
                 <span>Recommended: {comparisonResult.best_scenario_name}</span>
               </div>
@@ -281,7 +280,7 @@ export default function ScenariosPage() {
           </div>
 
           {comparisonResult.best_scenario_reason && (
-            <p className="text-xs text-purple-200/90 leading-relaxed bg-purple-900/30 p-3 rounded-lg border border-purple-500/20">
+            <p className="text-xs text-purple-100 leading-relaxed bg-purple-500/10 p-3.5 rounded-xl border border-purple-400/20">
               <span className="font-semibold text-white">Decision Justification: </span>
               {comparisonResult.best_scenario_reason}
             </p>
@@ -289,7 +288,7 @@ export default function ScenariosPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="border-b border-purple-500/20 bg-purple-950/50 text-slate-300">
+              <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
                 <tr>
                   <th className="px-4 py-3 font-semibold font-sans">Scenario Candidate</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
@@ -301,13 +300,13 @@ export default function ScenariosPage() {
                   <th className="px-4 py-3 font-semibold">Solve Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-purple-500/10">
+              <tbody className="divide-y divide-white/[0.06]">
                 {comparisonResult.comparison_table.map((row) => {
                   const isBest = row.name === comparisonResult.best_scenario_name;
                   return (
                     <tr
                       key={row.name}
-                      className={isBest ? "bg-emerald-950/30 font-bold" : "hover:bg-purple-900/20"}
+                      className={isBest ? "bg-emerald-500/10 font-bold" : "hover:bg-white/[0.04]"}
                     >
                       <td className="px-4 py-3 font-sans text-slate-100 flex items-center gap-2">
                         {isBest && <Award className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
@@ -315,10 +314,10 @@ export default function ScenariosPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                          className={`rounded-full px-2 py-0.5 text-[10px] ${
                             row.status === "OPTIMAL"
-                              ? "bg-emerald-500/15 text-emerald-400"
-                              : "bg-amber-500/15 text-amber-400"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-amber-500/20 text-amber-300"
                           }`}
                         >
                           {row.status}
@@ -328,7 +327,7 @@ export default function ScenariosPage() {
                       <td className="px-4 py-3 text-cyan-300">{row.total_disruption_minutes}m</td>
                       <td className="px-4 py-3 text-indigo-300">{row.cross_departmental_blocks}</td>
                       <td className="px-4 py-3">
-                        <span className={row.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-400"}>
+                        <span className={row.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-300"}>
                           {row.delayed_tasks}
                         </span>
                       </td>
@@ -344,7 +343,7 @@ export default function ScenariosPage() {
       )}
 
       {compareError && (
-        <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-300">
+        <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 p-3 text-xs text-rose-200">
           {compareError}
         </div>
       )}
@@ -358,21 +357,21 @@ export default function ScenariosPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/30">
+        <div className="glass-panel rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950/70 text-slate-400">
+            <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
               <tr>
-                <th className="px-4 py-3 font-semibold">Select</th>
-                <th className="px-4 py-3 font-semibold">Scenario ID & Name</th>
-                <th className="px-4 py-3 font-semibold">Blocks</th>
-                <th className="px-4 py-3 font-semibold">Disruption</th>
-                <th className="px-4 py-3 font-semibold">Delayed Tasks</th>
-                <th className="px-4 py-3 font-semibold">Penalty Score</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Actions</th>
+                <th className="px-4 py-3.5 font-semibold">Select</th>
+                <th className="px-4 py-3.5 font-semibold">Scenario ID &amp; Name</th>
+                <th className="px-4 py-3.5 font-semibold">Blocks</th>
+                <th className="px-4 py-3.5 font-semibold">Disruption</th>
+                <th className="px-4 py-3.5 font-semibold">Delayed Tasks</th>
+                <th className="px-4 py-3.5 font-semibold">Penalty Score</th>
+                <th className="px-4 py-3.5 font-semibold">Status</th>
+                <th className="px-4 py-3.5 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-white/[0.06] font-mono">
               {scenariosLoading ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
@@ -383,36 +382,38 @@ export default function ScenariosPage() {
                 scenarios.map((s: ScenarioSummaryResponse) => {
                   const isChecked = selectedScenarioIds.includes(s.id);
                   return (
-                    <tr key={s.id} className="hover:bg-slate-900/50 transition">
+                    <tr key={s.id} className="hover:bg-white/[0.04] transition">
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleSelectScenario(s.id)}
-                          className="rounded border-slate-700 text-purple-600 focus:ring-0 cursor-pointer"
+                          className="rounded border-white/20 text-purple-500 focus:ring-0 cursor-pointer"
                         />
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-bold text-cyan-400">{s.id}</div>
-                        <div className="font-sans text-xs text-slate-200">{s.name}</div>
+                        <div className="font-bold text-cyan-300">{s.id}</div>
+                        <div className="font-sans text-xs text-slate-100">{s.name}</div>
                       </td>
                       <td className="px-4 py-3 text-white font-bold">{s.total_blocks}</td>
                       <td className="px-4 py-3 text-white font-bold">{s.total_disruption_minutes}m</td>
                       <td className="px-4 py-3">
-                        <span className={s.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-400"}>
+                        <span className={s.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-300"}>
                           {s.delayed_tasks}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-amber-400 font-bold">{s.composite_penalty_score.toFixed(0)}</td>
+                      <td className="px-4 py-3 text-amber-300 font-bold">
+                        {s.composite_penalty_score.toFixed(0)}
+                      </td>
                       <td className="px-4 py-3">
-                        <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/25">
                           {s.status}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <button
                           onClick={() => deleteMutation.mutate(s.id)}
-                          className="text-slate-500 hover:text-rose-400 transition"
+                          className="text-slate-400 hover:text-rose-400 transition"
                           title="Delete Scenario"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -423,7 +424,7 @@ export default function ScenariosPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
                     No scenarios simulated yet. Click &quot;Simulate New Scenario&quot; above to run one.
                   </td>
                 </tr>
@@ -435,16 +436,16 @@ export default function ScenariosPage() {
 
       {/* Simulate Modal */}
       {isRunModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4">
+          <div className="glass-modal w-full max-w-lg rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div className="flex items-center space-x-2">
                 <GitBranch className="h-4 w-4 text-cyan-400" />
                 <h2 className="text-sm font-semibold text-white">Simulate What-If Scenario</h2>
               </div>
               <button
                 onClick={() => setIsRunModalOpen(false)}
-                className="text-slate-400 hover:text-white text-xs"
+                className="text-slate-400 hover:text-white text-xs rounded-lg px-2 py-1 hover:bg-white/[0.08]"
               >
                 Close
               </button>
@@ -452,29 +453,28 @@ export default function ScenariosPage() {
 
             <form onSubmit={handleRunSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Scenario Name</label>
+                <label className="block text-slate-300 mb-1">Scenario Name</label>
                 <input
                   type="text"
                   required
                   value={scenarioName}
                   onChange={(e) => setScenarioName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                  className="glass-input w-full rounded-xl p-2.5"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Description / Notes</label>
+                <label className="block text-slate-300 mb-1">Description / Notes</label>
                 <input
                   type="text"
                   value={scenarioDesc}
                   onChange={(e) => setScenarioDesc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                  className="glass-input w-full rounded-xl p-2.5"
                 />
               </div>
 
-              {/* Crew capacity constraints */}
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <span className="font-semibold text-slate-300">Department Crew Gang Capacities</span>
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                <span className="font-semibold text-slate-200">Department Crew Gang Capacities</span>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block text-slate-400 mb-1">ENG Gangs</label>
@@ -484,7 +484,7 @@ export default function ScenariosPage() {
                       max={6}
                       value={engCap}
                       onChange={(e) => setEngCap(Number(e.target.value))}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                      className="glass-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                   <div>
@@ -495,7 +495,7 @@ export default function ScenariosPage() {
                       max={6}
                       value={trdCap}
                       onChange={(e) => setTrdCap(Number(e.target.value))}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                      className="glass-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                   <div>
@@ -506,20 +506,19 @@ export default function ScenariosPage() {
                       max={6}
                       value={sntCap}
                       onChange={(e) => setSntCap(Number(e.target.value))}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                      className="glass-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Section restriction overlay */}
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <label className="flex items-center space-x-2 text-slate-300 cursor-pointer">
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                <label className="flex items-center space-x-2 text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={hasRestriction}
                     onChange={(e) => setHasRestriction(e.target.checked)}
-                    className="rounded border-slate-700 text-cyan-600 focus:ring-0"
+                    className="rounded border-white/20 text-cyan-500 focus:ring-0"
                   />
                   <span>Inject Section Restriction / Line Closure</span>
                 </label>
@@ -531,7 +530,7 @@ export default function ScenariosPage() {
                       <select
                         value={restrictedSection}
                         onChange={(e) => setRestrictedSection(e.target.value)}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                        className="glass-input w-full rounded-xl p-2"
                       >
                         {sections?.map((sec) => (
                           <option key={sec.id} value={sec.id}>
@@ -546,7 +545,7 @@ export default function ScenariosPage() {
                         type="number"
                         value={restrictStart}
                         onChange={(e) => setRestrictStart(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                        className="glass-input w-full rounded-xl p-2 font-mono"
                       />
                     </div>
                     <div>
@@ -555,21 +554,20 @@ export default function ScenariosPage() {
                         type="number"
                         value={restrictEnd}
                         onChange={(e) => setRestrictEnd(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200 font-mono"
+                        className="glass-input w-full rounded-xl p-2 font-mono"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Emergency task injection */}
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <label className="flex items-center space-x-2 text-slate-300 cursor-pointer">
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                <label className="flex items-center space-x-2 text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={hasEmergency}
                     onChange={(e) => setHasEmergency(e.target.checked)}
-                    className="rounded border-slate-700 text-rose-600 focus:ring-0"
+                    className="rounded border-white/20 text-rose-500 focus:ring-0"
                   />
                   <span>Inject Emergency Urgent Task</span>
                 </label>
@@ -582,7 +580,7 @@ export default function ScenariosPage() {
                         type="text"
                         value={emergencyTitle}
                         onChange={(e) => setEmergencyTitle(e.target.value)}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                        className="glass-input w-full rounded-xl p-2"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -591,11 +589,11 @@ export default function ScenariosPage() {
                         <select
                           value={emergencyDept}
                           onChange={(e) => setEmergencyDept(e.target.value)}
-                          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                          className="glass-input w-full rounded-xl p-2"
                         >
                           <option value="ENGINEERING">Engineering</option>
                           <option value="TRD">TRD</option>
-                          <option value="SNT">S&T</option>
+                          <option value="SNT">S&amp;T</option>
                         </select>
                       </div>
                       <div>
@@ -603,7 +601,7 @@ export default function ScenariosPage() {
                         <select
                           value={emergencySection}
                           onChange={(e) => setEmergencySection(e.target.value)}
-                          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-200"
+                          className="glass-input w-full rounded-xl p-2"
                         >
                           {sections?.map((sec) => (
                             <option key={sec.id} value={sec.id}>
@@ -617,18 +615,18 @@ export default function ScenariosPage() {
                 )}
               </div>
 
-              <div className="pt-2 flex justify-end space-x-2 border-t border-slate-800">
+              <div className="pt-3 flex justify-end space-x-2 border-t border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setIsRunModalOpen(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800 transition"
+                  className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-slate-200 hover:bg-white/[0.1] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={runMutation.isPending}
-                  className="rounded-lg bg-cyan-600 px-4 py-1.5 font-semibold text-white hover:bg-cyan-500 disabled:opacity-50 transition"
+                  className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2 font-semibold text-white hover:from-cyan-500 hover:to-blue-500 disabled:opacity-50 transition"
                 >
                   {runMutation.isPending ? "Simulating CP-SAT..." : "Run Simulation"}
                 </button>

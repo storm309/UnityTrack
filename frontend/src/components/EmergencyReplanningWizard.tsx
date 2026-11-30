@@ -531,15 +531,15 @@ export function EmergencyReplanningWizard({
 
   if (isEmbedded) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-xl">
+      <div className="glass-panel rounded-2xl p-6">
         {content}
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4 overflow-y-auto">
+      <div className="glass-modal w-full max-w-3xl rounded-2xl p-6 my-8">
         {content}
       </div>
     </div>
