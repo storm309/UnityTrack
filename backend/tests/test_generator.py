@@ -56,18 +56,21 @@ def test_block_windows_never_overlap_trains() -> None:
         for w in windows:
             w_start = w["start_min"]
             w_end = w["end_min"]
+            w_dir = w.get("direction", "UP")
             assert w_end > w_start
             assert w["duration_min"] == w_end - w_start
             assert w["duration_min"] >= 90, "Windows must be at least 90 minutes"
 
             for tr in trains:
+                if tr.get("direction", "UP") != w_dir:
+                    continue
                 t_start = tr["start_min"]
                 t_end = tr["end_min"]
 
                 # Overlap condition: max(w_start, t_start) < min(w_end, t_end)
                 overlap = max(w_start, t_start) < min(w_end, t_end)
                 assert not overlap, (
-                    f"Conflict detected on section {sec_id}: "
+                    f"Conflict detected on section {sec_id} ({w_dir}): "
                     f"Window [{w_start}, {w_end}] overlaps train {tr['train_no']} [{t_start}, {t_end}]"
                 )
 

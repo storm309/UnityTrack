@@ -1,9 +1,10 @@
 """API endpoints for CP-SAT maintenance plan generation, retrieval, and benchmarking."""
 
 import uuid
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -75,6 +76,9 @@ def _extract_task_item(t: Task, corridor_id: str) -> TaskItem:
         crew_needed=t.crew_needed,
         requires_power_off=t.requires_power_off,
         requires_track_block=t.requires_track_block,
+        requires_snt_disconnection=getattr(t, "requires_snt_disconnection", False),
+        direction=getattr(t, "direction", "UP"),
+        km_post=getattr(t, "km_post", None),
         criticality=t.criticality,
         defect_severity=t.defect_severity,
         priority_score=priority_res.score,
@@ -90,7 +94,7 @@ def _extract_task_item(t: Task, corridor_id: str) -> TaskItem:
     status_code=status.HTTP_201_CREATED,
     summary="Generate optimized maintenance schedule using CP-SAT constraint solver",
 )
-def generate_plan(
+async def generate_plan(
     payload: PlanGenerateRequest,
     db: Session = Depends(get_db),
 ) -> PlanResponse:
@@ -99,7 +103,12 @@ def generate_plan(
     sections = db.query(Section).all()
     section_map: Dict[str, SectionInfo] = {
         s.id: SectionInfo(
-            id=s.id, corridor_id=s.corridor_id, name=s.name, order_index=s.order_index
+            id=s.id,
+            corridor_id=s.corridor_id,
+            name=s.name,
+            order_index=s.order_index,
+            km_start=s.km_start,
+            km_end=s.km_end,
         )
         for s in sections
     }
@@ -110,6 +119,8 @@ def generate_plan(
     if not crew_capacities:
         crew_capacities = {"ENGINEERING": 4, "TRACTION": 2, "SNT": 3}
 
+    horizon_max_min = payload.horizon_days * 1440
+
     # Fetch pending tasks
     task_query = db.query(Task).filter(Task.status == "PENDING")
     db_tasks = task_query.all()
@@ -119,7 +130,7 @@ def generate_plan(
             detail="No pending tasks found to schedule. Seed the database first.",
         )
 
-    # Convert to TaskItems
+    # Convert to TaskItems within selected horizon
     task_items: List[TaskItem] = []
     task_map: Dict[str, TaskItem] = {}
     for t in db_tasks:
@@ -127,23 +138,32 @@ def generate_plan(
         c_id = sec.corridor_id if sec else "CORR-01"
         if payload.corridor_id and c_id != payload.corridor_id:
             continue
+        if t.earliest_start >= horizon_max_min:
+            continue
         item = _extract_task_item(t, corridor_id=c_id)
         task_items.append(item)
         task_map[item.id] = item
 
-    # Fetch BlockWindows and TrainSlots
+    # Fetch BlockWindows and TrainSlots clipped to horizon
     windows = db.query(BlockWindow).all()
-    windows_data = [
-        {
-            "id": w.id,
-            "section_id": w.section_id,
-            "start_min": w.start_min,
-            "end_min": w.end_min,
-            "duration_min": w.duration_min,
-            "is_night_window": w.is_night_window,
-        }
-        for w in windows
-    ]
+    windows_data: List[Dict[str, Any]] = []
+    for w in windows:
+        if w.start_min >= horizon_max_min:
+            continue
+        clipped_end = min(w.end_min, horizon_max_min)
+        if clipped_end - w.start_min < 60:
+            continue
+        windows_data.append(
+            {
+                "id": w.id,
+                "section_id": w.section_id,
+                "start_min": w.start_min,
+                "end_min": clipped_end,
+                "duration_min": clipped_end - w.start_min,
+                "is_night_window": w.is_night_window,
+                "direction": getattr(w, "direction", "UP"),
+            }
+        )
 
     trains = db.query(TrainSlot).all()
     trains_data = [
@@ -154,11 +174,13 @@ def generate_plan(
             "end_min": tr.end_min,
             "train_no": tr.train_no,
             "priority": tr.priority,
+            "direction": getattr(tr, "direction", "UP"),
         }
         for tr in trains
+        if tr.start_min < horizon_max_min
     ]
 
-    # 2. Configure and Solve with CP-SAT
+    # 2. Configure and Solve with CP-SAT in worker threadpool
     solver_cfg = SchedulerConfig(
         time_limit_seconds=payload.time_limit_seconds,
         weight_num_blocks=payload.weight_num_blocks,
@@ -167,7 +189,8 @@ def generate_plan(
         allow_adjacent_sections=payload.allow_adjacent_sections,
     )
 
-    opt_result = solve_maintenance_schedule(
+    opt_result = await run_in_threadpool(
+        solve_maintenance_schedule,
         tasks=task_items,
         block_windows=windows_data,
         crew_capacities=crew_capacities,
@@ -182,8 +205,9 @@ def generate_plan(
             detail=f"Maintenance scheduling is INFEASIBLE under current constraints. Diagnostics: {diag_msg}",
         )
 
-    # 3. Run Independent Validator on CP-SAT Output
-    val_result = validate_schedule(
+    # 3. Run Independent Validator & Siloed Baseline in threadpool
+    val_result = await run_in_threadpool(
+        validate_schedule,
         blocks=opt_result.blocks,
         tasks=task_map,
         train_slots=trains_data,
@@ -195,8 +219,8 @@ def generate_plan(
         expected_task_ids=set(task_map.keys()),
     )
 
-    # 4. Run Baseline Siloed Scheduler for Comparison Benchmarking
-    baseline_result = schedule_siloed_baseline(
+    baseline_result = await run_in_threadpool(
+        schedule_siloed_baseline,
         tasks=task_items,
         block_windows=windows_data,
         crew_capacities=crew_capacities,
@@ -242,12 +266,15 @@ def generate_plan(
                 "priority_lateness": payload.weight_priority_lateness,
             },
             "allow_adjacent_sections": payload.allow_adjacent_sections,
+            "horizon_days": payload.horizon_days,
             "metrics": {
                 "total_blocks": opt_result.total_blocks,
                 "total_disruption_minutes": opt_result.total_disruption_minutes,
                 "cross_departmental_blocks": opt_result.cross_departmental_blocks,
                 "tasks_scheduled": opt_result.tasks_scheduled,
+                "delayed_tasks": sum(1 for a in opt_result.task_assignments if a.is_delayed),
                 "solve_time_seconds": opt_result.solve_time_seconds,
+                "objective_value": opt_result.objective_value,
             },
             "comparison": comparison_metrics.model_dump(),
             "validation": {
@@ -291,6 +318,7 @@ def generate_plan(
             end_min=b.end_min,
             task_ids=b.task_ids,
             departments=b.departments,
+            direction=b.direction,
         )
         db.add(db_pb)
 
@@ -308,6 +336,7 @@ def generate_plan(
                 is_cross_departmental=len(b.departments) > 1,
                 requires_power_off=b.requires_power_off,
                 requires_track_block=b.requires_track_block,
+                direction=b.direction,
                 tasks=b_tasks,
             )
         )
@@ -367,23 +396,79 @@ def get_plan(
     tasks = db.query(Task).all()
     task_lookup = {t.id: t for t in tasks}
 
+    scenario_params = plan.scenario_params or {}
+    overlay_tasks = scenario_params.get("overlay_tasks", {})
+    stored_assignments = scenario_params.get("task_assignments", {})
+
     block_responses: List[PlannedBlockResponse] = []
     for pb in plan.planned_blocks:
         b_tasks: List[PlannedTaskResponse] = []
         for tid in pb.task_ids:
             t = task_lookup.get(tid)
+            assigned = stored_assignments.get(tid)
             if t:
+                t_start = assigned["start_min"] if assigned else pb.start_min
+                t_finish = assigned["finish_min"] if assigned else (pb.start_min + t.duration_min)
+                t_delayed = (
+                    assigned["is_delayed"] if assigned else (t_finish > t.deadline)
+                )
+                t_delay_min = (
+                    assigned["delay_minutes"]
+                    if assigned
+                    else max(0, t_finish - t.deadline)
+                )
                 b_tasks.append(
                     PlannedTaskResponse(
                         task_id=t.id,
                         title=t.title,
                         department=t.department,
                         section_id=t.section_id,
-                        start_min=pb.start_min,
+                        start_min=t_start,
                         duration_min=t.duration_min,
-                        finish_min=pb.start_min + t.duration_min,
-                        is_delayed=(pb.start_min + t.duration_min) > t.deadline,
-                        delay_minutes=max(0, (pb.start_min + t.duration_min) - t.deadline),
+                        finish_min=t_finish,
+                        is_delayed=t_delayed,
+                        delay_minutes=t_delay_min,
+                        priority_score=0.0,
+                    )
+                )
+            elif tid in overlay_tasks:
+                ov = overlay_tasks[tid]
+                dur = int(ov.get("duration_min", pb.end_min - pb.start_min))
+                t_start = assigned["start_min"] if assigned else pb.start_min
+                t_finish = assigned["finish_min"] if assigned else (t_start + dur)
+                ov_deadline = int(ov.get("deadline", pb.end_min))
+                b_tasks.append(
+                    PlannedTaskResponse(
+                        task_id=tid,
+                        title=str(ov.get("title", f"Emergency Task ({tid})")),
+                        department=str(ov.get("department", pb.departments[0] if pb.departments else "ENGINEERING")),
+                        section_id=str(ov.get("section_id", pb.section_id)),
+                        start_min=t_start,
+                        duration_min=dur,
+                        finish_min=t_finish,
+                        is_delayed=(
+                            assigned["is_delayed"] if assigned else (t_finish > ov_deadline)
+                        ),
+                        delay_minutes=(
+                            assigned["delay_minutes"]
+                            if assigned
+                            else max(0, t_finish - ov_deadline)
+                        ),
+                        priority_score=float(ov.get("priority_score", 95.0)),
+                    )
+                )
+            else:
+                b_tasks.append(
+                    PlannedTaskResponse(
+                        task_id=tid,
+                        title=f"Scenario Task ({tid})",
+                        department=pb.departments[0] if pb.departments else "ENGINEERING",
+                        section_id=pb.section_id,
+                        start_min=pb.start_min,
+                        duration_min=pb.end_min - pb.start_min,
+                        finish_min=pb.end_min,
+                        is_delayed=False,
+                        delay_minutes=0,
                         priority_score=0.0,
                     )
                 )
@@ -401,13 +486,13 @@ def get_plan(
                 is_cross_departmental=len(pb.departments) > 1,
                 requires_power_off="TRACTION" in pb.departments,
                 requires_track_block=True,
+                direction=getattr(pb, "direction", "UP"),
                 tasks=b_tasks,
             )
         )
 
     block_responses.sort(key=lambda b: (b.start_min, b.section_id))
 
-    scenario_params = plan.scenario_params or {}
     metrics_dict = scenario_params.get("metrics", {})
     comp_dict = scenario_params.get("comparison")
     val_dict = scenario_params.get("validation", {})
@@ -510,7 +595,7 @@ def get_plan_explanations(
     if not crew_capacities:
         crew_capacities = {"ENGINEERING": 4, "TRACTION": 2, "SNT": 3}
 
-    # Load tasks
+    # Load tasks (including any overlay tasks saved with a scenario plan)
     db_tasks = db.query(Task).all()
     task_map: Dict[str, TaskItem] = {}
     for t in db_tasks:
@@ -518,6 +603,29 @@ def get_plan_explanations(
         c_id = sec.corridor_id if sec else "CORR-01"
         item = _extract_task_item(t, corridor_id=c_id)
         task_map[item.id] = item
+
+    plan_params = plan.scenario_params or {}
+    for tid, ov in plan_params.get("overlay_tasks", {}).items():
+        if tid not in task_map:
+            sec = section_map.get(str(ov.get("section_id", "")))
+            c_id = sec.corridor_id if sec else "CORR-01"
+            task_map[tid] = TaskItem(
+                id=tid,
+                title=str(ov.get("title", f"Emergency Task ({tid})")),
+                department=str(ov.get("department", "ENGINEERING")),
+                section_id=str(ov.get("section_id", "SEC-01")),
+                corridor_id=c_id,
+                asset_type=str(ov.get("asset_type", "Track")),
+                duration_min=int(ov.get("duration_min", 120)),
+                earliest_start=int(ov.get("earliest_start", 0)),
+                deadline=int(ov.get("deadline", 1440)),
+                crew_needed=int(ov.get("crew_needed", 1)),
+                requires_power_off=bool(ov.get("requires_power_off", False)),
+                requires_track_block=bool(ov.get("requires_track_block", True)),
+                requires_snt_disconnection=bool(ov.get("requires_snt_disconnection", False)),
+                direction=str(ov.get("direction", "UP")),
+                priority_score=float(ov.get("priority_score", 95.0)),
+            )
 
     # Load windows
     windows_data = [
@@ -528,6 +636,7 @@ def get_plan_explanations(
             "end_min": w.end_min,
             "duration_min": w.duration_min,
             "is_night_window": w.is_night_window,
+            "direction": getattr(w, "direction", "UP"),
         }
         for w in db.query(BlockWindow).all()
     ]
@@ -548,6 +657,7 @@ def get_plan_explanations(
             departments=pb.departments,
             requires_power_off="TRACTION" in pb.departments,
             requires_track_block=True,
+            direction=getattr(pb, "direction", "UP"),
         )
         scheduled_blocks.append(s_block)
 

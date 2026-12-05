@@ -20,7 +20,12 @@ from app.models.domain import (
 logger = logging.getLogger("unitytrack.seed")
 
 
-def seed_database(db: Session, seed: int = 42, reset: bool = True) -> dict[str, int]:
+def seed_database(
+    db: Session,
+    seed: int = 42,
+    reset: bool = True,
+    horizon_days: int = 7,
+) -> dict[str, int]:
     """Seed the database with deterministic synthetic railway data."""
     if reset:
         logger.info("Resetting existing domain tables...")
@@ -36,7 +41,7 @@ def seed_database(db: Session, seed: int = 42, reset: bool = True) -> dict[str, 
         db.query(Resource).delete()
         db.commit()
 
-    source = SyntheticDataSource(seed=seed)
+    source = SyntheticDataSource(seed=seed, horizon_days=horizon_days)
 
     # 1. Corridors
     corridors_data = source.get_corridors()

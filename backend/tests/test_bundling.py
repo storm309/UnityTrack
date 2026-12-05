@@ -28,9 +28,13 @@ from app.main import create_app
 from app.optimizer.bundling import (
     CONFLICT_CORRIDOR_MISMATCH,
     CONFLICT_CREW_CAPACITY_EXCEEDED,
+    CONFLICT_DEADLINE_MISALIGNED,
+    CONFLICT_DIRECTION_MISMATCH,
     CONFLICT_SAFETY_LIVE_LINE,
+    CONFLICT_SAFETY_SNT_DISCONNECTION,
     CONFLICT_SECTION_MISMATCH,
     CONFLICT_SECTION_NOT_ADJACENT,
+    CONFLICT_SPATIAL_PROXIMITY,
     CONFLICT_WINDOW_DISJOINT,
     CONFLICT_WINDOW_TOO_SHORT,
     BundlingConfig,
@@ -65,6 +69,9 @@ def make_task(
     crew: int = 1,
     power_off: bool = False,
     track_block: bool = True,
+    snt_disconnection: bool = False,
+    direction: str = "UP",
+    km_post: float | None = None,
     title: str = "Sample Task",
     priority_score: float = 75.0,
 ) -> TaskItem:
@@ -82,6 +89,9 @@ def make_task(
         crew_needed=crew,
         requires_power_off=power_off,
         requires_track_block=track_block,
+        requires_snt_disconnection=snt_disconnection,
+        direction=direction,
+        km_post=km_post,
         priority_score=priority_score,
     )
 
@@ -93,7 +103,7 @@ def make_task(
 
 def test_rule_corridor_match_positive() -> None:
     t1 = make_task("T1", "ENGINEERING", corr_id="CORR-01", sec_id="SEC-01")
-    t2 = make_task("T2", "SNT", corr_id="CORR-01", sec_id="SEC-01")
+    t2 = make_task("T2", "SNT", corr_id="CORR-01", sec_id="SEC-01", snt_disconnection=True)
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.conflict_code is None
@@ -156,12 +166,12 @@ def test_rule_section_non_adjacent_negative_when_adjacent_enabled() -> None:
 
 
 def test_rule_window_overlap_positive() -> None:
-    # [100, 600] and [200, 800] -> overlap [200, 600] = 400 min >= 120 min duration
+    # [100, 600] and [200, 800] -> overlap [200, 600] = 400 min >= ceil(120 * 1.15) = 138 min
     t1 = make_task("T1", "TRACTION", earliest=100, deadline=600, duration=120)
     t2 = make_task("T2", "SNT", earliest=200, deadline=800, duration=90)
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
-    assert res.combined_duration_min == 120  # parallel max(120, 90)
+    assert res.combined_duration_min == 138  # ceil(max(120, 90) * 1.15)
 
 
 def test_rule_window_disjoint_negative() -> None:
@@ -189,33 +199,57 @@ def test_rule_window_insufficient_length_negative() -> None:
 
 
 def test_department_pairing_trd_and_snt_parallel() -> None:
-    # TRD (150 min) + SNT (90 min) -> parallel duration = max(150, 90) = 150 min
-    # Disruption savings = (150 + 90) - 150 = 90 min!
+    # TRD (150 min) + SNT (90 min) -> parallel duration = ceil(max(150, 90) * 1.15) = 173 min
+    # Disruption savings = (150 + 90) - 173 = 67 min!
     t1 = make_task("T1", "TRACTION", asset="Cantilever", duration=150, power_off=True)
     t2 = make_task("T2", "SNT", asset="Point Machine", duration=90, power_off=False)
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.execution_mode == "PARALLEL"
-    assert res.combined_duration_min == 150
-    assert res.disruption_savings_min == 90
+    assert res.combined_duration_min == 173
+    assert res.disruption_savings_min == 67
     assert res.requires_power_off is True
 
 
 def test_department_pairing_eng_and_snt_parallel() -> None:
-    # ENG inspection (120 min) + SNT signal replacement (90 min) -> parallel
+    # ENG inspection (120 min) + SNT signal replacement (90 min) -> parallel (with S&T disconnection)
     t1 = make_task("T1", "ENGINEERING", asset="USFD Testing", duration=120, title="Ultrasonic Flaw")
-    t2 = make_task("T2", "SNT", asset="Signal Aspect", duration=90, title="Color Light Replacement")
+    t2 = make_task(
+        "T2",
+        "SNT",
+        asset="Signal Aspect",
+        duration=90,
+        snt_disconnection=True,
+        title="Color Light Replacement",
+    )
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.execution_mode == "PARALLEL"
-    assert res.combined_duration_min == 120
-    assert res.disruption_savings_min == 90
+    assert res.combined_duration_min == 138
+    assert res.disruption_savings_min == 72
+    assert res.requires_snt_disconnection is True
+
+
+def test_department_pairing_eng_and_snt_missing_disconnection_conflict() -> None:
+    # Without S&T gear disconnection memo, ENG + SNT bundling is rejected
+    t1 = make_task("T1", "ENGINEERING", asset="USFD Testing", duration=120, snt_disconnection=False)
+    t2 = make_task("T2", "SNT", asset="Signal Aspect", duration=90, snt_disconnection=False)
+    res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
+    assert res.is_compatible is False
+    assert res.conflict_code == CONFLICT_SAFETY_SNT_DISCONNECTION
 
 
 def test_department_pairing_eng_heavy_machine_and_snt_track_circuit_sequential() -> None:
     # Heavy track tamping vs Track circuit testing -> SEQUENTIAL
     t1 = make_task("T1", "ENGINEERING", asset="Ballast", duration=180, title="Ballast Tamping Machine")
-    t2 = make_task("T2", "SNT", asset="Track Circuit", duration=60, title="Track Circuit Lead Testing")
+    t2 = make_task(
+        "T2",
+        "SNT",
+        asset="Track Circuit",
+        duration=60,
+        snt_disconnection=True,
+        title="Track Circuit Lead Testing",
+    )
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.execution_mode == "SEQUENTIAL"
@@ -230,7 +264,7 @@ def test_department_pairing_eng_and_trd_power_off_parallel() -> None:
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.execution_mode == "PARALLEL"
-    assert res.combined_duration_min == 150
+    assert res.combined_duration_min == 173
     assert res.requires_power_off is True
 
 
@@ -255,13 +289,36 @@ def test_same_department_eng_sequential() -> None:
 
 
 def test_same_department_snt_distinct_assets_parallel() -> None:
-    # Point Machine (90 min) vs Signal Aspect (120 min) -> parallel
+    # Point Machine (90 min) vs Signal Aspect (120 min) -> parallel with delta=1.15 -> 138 min
     t1 = make_task("T1", "SNT", asset="Point Machine", duration=90)
     t2 = make_task("T2", "SNT", asset="Signal Aspect", duration=120)
     res = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
     assert res.is_compatible is True
     assert res.execution_mode == "PARALLEL"
-    assert res.combined_duration_min == 120
+    assert res.combined_duration_min == 138
+
+
+def test_spatial_proximity_and_deadline_alignment_and_direction() -> None:
+    # > 5.0 km apart -> rejected
+    t1 = make_task("T1", "TRACTION", km_post=30.0, power_off=True)
+    t2 = make_task("T2", "SNT", km_post=42.0)
+    res_km = check_pairwise_compatibility(t1, t2, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
+    assert res_km.is_compatible is False
+    assert res_km.conflict_code == CONFLICT_SPATIAL_PROXIMITY
+
+    # > 48 h (2880 min) deadline difference -> rejected
+    t3 = make_task("T3", "TRACTION", deadline=1000, power_off=True)
+    t4 = make_task("T4", "SNT", deadline=5000)
+    res_dl = check_pairwise_compatibility(t3, t4, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
+    assert res_dl.is_compatible is False
+    assert res_dl.conflict_code == CONFLICT_DEADLINE_MISALIGNED
+
+    # UP vs DOWN line -> rejected
+    t5 = make_task("T5", "TRACTION", direction="UP", power_off=True)
+    t6 = make_task("T6", "SNT", direction="DOWN")
+    res_dir = check_pairwise_compatibility(t5, t6, section_map=SAMPLE_SECTIONS, crew_capacities=CAPACITIES)
+    assert res_dir.is_compatible is False
+    assert res_dir.conflict_code == CONFLICT_DIRECTION_MISMATCH
 
 
 # ---------------------------------------------------------------------------

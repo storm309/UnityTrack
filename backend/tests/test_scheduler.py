@@ -39,6 +39,9 @@ def make_task_item(
     deadline: int = 1000,
     crew: int = 1,
     power_off: bool = False,
+    snt_disconnection: bool = False,
+    direction: str = "UP",
+    km_post: float | None = None,
     asset: str = "General",
     priority: float = 80.0,
 ) -> TaskItem:
@@ -54,6 +57,9 @@ def make_task_item(
         deadline=deadline,
         crew_needed=crew,
         requires_power_off=power_off,
+        requires_snt_disconnection=snt_disconnection,
+        direction=direction,
+        km_post=km_post,
         priority_score=priority,
     )
 
@@ -86,13 +92,13 @@ def test_tiny_hand_solved_instance_matches_optimum() -> None:
 
     assert result.status in ("OPTIMAL", "FEASIBLE")
     assert result.total_blocks == 1
-    assert result.total_disruption_minutes == 120
+    assert result.total_disruption_minutes == 138  # ceil(max(120, 90) * 1.15)
     assert result.cross_departmental_blocks == 1
     assert result.tasks_scheduled == 2
 
     block = result.blocks[0]
     assert set(block.task_ids) == {"T1", "T2"}
-    assert block.duration_min == 120
+    assert block.duration_min == 138
     assert block.start_min >= 60
     assert block.end_min <= 360
 
@@ -135,7 +141,7 @@ def test_bundling_reduces_blocks_vs_siloed_baseline() -> None:
     """
     t_eng = make_task_item("T_ENG", dept="ENGINEERING", duration=120, power_off=False)
     t_trd = make_task_item("T_TRD", dept="TRACTION", duration=150, power_off=True)
-    t_snt = make_task_item("T_SNT", dept="SNT", duration=90, power_off=False)
+    t_snt = make_task_item("T_SNT", dept="SNT", duration=90, power_off=False, snt_disconnection=True)
     tasks = [t_eng, t_trd, t_snt]
 
     windows = [{"id": "W1", "section_id": "SEC-01", "start_min": 60, "end_min": 360, "duration_min": 300}]
@@ -148,7 +154,7 @@ def test_bundling_reduces_blocks_vs_siloed_baseline() -> None:
 
     assert opt_res.status in ("OPTIMAL", "FEASIBLE")
     assert opt_res.total_blocks == 1
-    assert opt_res.total_disruption_minutes == 150
+    assert opt_res.total_disruption_minutes == 173  # ceil(150 * 1.15)
     assert opt_res.total_blocks < base_res.total_blocks or opt_res.total_disruption_minutes < base_res.total_disruption_minutes
 
 
@@ -194,6 +200,9 @@ def test_full_dataset_solves_with_zero_validator_violations() -> None:
                 deadline=t.deadline,
                 crew=t.crew_needed,
                 power_off=t.requires_power_off,
+                snt_disconnection=t.requires_snt_disconnection,
+                direction=t.direction,
+                km_post=t.km_post,
                 asset=t.asset_type,
                 priority=float(t.criticality * 20),
             )
@@ -208,6 +217,7 @@ def test_full_dataset_solves_with_zero_validator_violations() -> None:
                 "start_min": w.start_min,
                 "end_min": w.end_min,
                 "duration_min": w.duration_min,
+                "direction": w.direction,
             }
             for w in db.query(BlockWindow).all()
         ]
@@ -219,6 +229,7 @@ def test_full_dataset_solves_with_zero_validator_violations() -> None:
                 "start_min": tr.start_min,
                 "end_min": tr.end_min,
                 "train_no": tr.train_no,
+                "direction": tr.direction,
             }
             for tr in db.query(TrainSlot).all()
         ]

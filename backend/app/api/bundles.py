@@ -50,9 +50,15 @@ def _build_task_item(t: Task, corridor_id: str) -> TaskItem:
         crew_needed=t.crew_needed,
         requires_power_off=t.requires_power_off,
         requires_track_block=t.requires_track_block,
+        requires_snt_disconnection=getattr(t, "requires_snt_disconnection", False),
+        direction=getattr(t, "direction", "UP"),
+        km_post=getattr(t, "km_post", None),
         criticality=t.criticality,
         defect_severity=t.defect_severity,
         priority_score=priority_res.score,
+        traffic_impact=t.traffic_impact,
+        due_date=t.due_date,
+        last_done_date=t.last_done_date,
     )
 
 
@@ -94,6 +100,8 @@ def get_candidate_bundles(
             corridor_id=s.corridor_id,
             name=s.name,
             order_index=s.order_index,
+            km_start=s.km_start,
+            km_end=s.km_end,
         )
         for s in sections
     }

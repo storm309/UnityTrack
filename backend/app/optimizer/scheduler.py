@@ -19,6 +19,7 @@ Mathematical Formulation:
 from __future__ import annotations
 
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -139,8 +140,10 @@ def solve_maintenance_schedule(
     for t in tasks:
         c_windows: List[Dict[str, Any]] = []
         for w in block_windows:
-            # Geographic match
+            # Geographic & track direction match
             if w["section_id"] != t.section_id:
+                continue
+            if w.get("direction", "UP").upper() != t.direction.upper():
                 continue
 
             # Duration check
@@ -272,8 +275,20 @@ def solve_maintenance_schedule(
                     )
 
     # Constraint 5: Block Duration Coverage
-    # Parallel between departments, sequential within Engineering
+    # Parallel between departments (with coordination dilation delta=1.15), sequential within Engineering
     for w_id, w_tasks in tasks_by_window.items():
+        w_assign_vars = [assign_vars[(t.id, w_id)] for t in w_tasks]
+        is_bundled = model.new_bool_var(f"bundled_{w_id}")
+        model.add(sum(w_assign_vars) >= 2).only_enforce_if(is_bundled)
+        model.add(sum(w_assign_vars) <= 1).only_enforce_if(is_bundled.negated())
+
+        # Dilation factor (delta = 1.15) applies whenever >= 2 tasks share the block
+        for t in w_tasks:
+            dilated_dur = math.ceil(t.duration_min * 1.15)
+            model.add(block_dur[w_id] >= dilated_dur).only_enforce_if(
+                [assign_vars[(t.id, w_id)], is_bundled]
+            )
+
         # ENG sequential duration requirement
         eng_tasks = [t for t in w_tasks if t.department == "ENGINEERING"]
         if eng_tasks:
@@ -405,6 +420,7 @@ def solve_maintenance_schedule(
                 departments=depts,
                 requires_power_off=has_power_off,
                 requires_track_block=has_track_block,
+                direction=w.get("direction", "UP"),
             )
             scheduled_blocks.append(new_block)
 

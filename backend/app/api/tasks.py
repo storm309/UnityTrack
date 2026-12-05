@@ -1,4 +1,4 @@
-import uuid
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,6 +12,23 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 VALID_DEPARTMENTS = {"ENGINEERING", "TRACTION", "SNT"}
 VALID_STATUSES = {"PENDING", "SCHEDULED", "COMPLETED", "CANCELLED"}
+VALID_DIRECTIONS = {"UP", "DOWN"}
+
+
+def _generate_next_task_id(db: Session) -> str:
+    """Generate a sequential unique TASK-NNN ID (e.g., TASK-051, TASK-052)."""
+    existing_ids = [row[0] for row in db.query(Task.id).all()]
+    existing_set = set(existing_ids)
+    max_num = 0
+    for tid in existing_ids:
+        match = re.fullmatch(r"TASK-(\d+)", str(tid).upper())
+        if match:
+            max_num = max(max_num, int(match.group(1)))
+
+    next_num = max_num + 1
+    while f"TASK-{next_num:03d}" in existing_set:
+        next_num += 1
+    return f"TASK-{next_num:03d}"
 
 
 @router.get("", response_model=List[TaskResponse], summary="List maintenance tasks with filtering")
@@ -81,9 +98,10 @@ def create_task(task_in: TaskCreate, db: Session = Depends(get_db)) -> Task:
             ),
         )
 
-    task_id = task_in.id or f"TASK-{uuid.uuid4().hex[:6].upper()}"
+    requested_id = task_in.id.strip() if task_in.id else ""
+    task_id = requested_id if requested_id else _generate_next_task_id(db)
 
-    # Check for existing ID conflict
+    # Check for existing ID conflict when custom ID is supplied
     if db.query(Task).filter(Task.id == task_id).first():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -93,6 +111,9 @@ def create_task(task_in: TaskCreate, db: Session = Depends(get_db)) -> Task:
     task_data = task_in.model_dump()
     task_data["id"] = task_id
     task_data["department"] = dept
+    task_data["direction"] = task_in.direction.upper()
+    if not str(task_data.get("last_done_date") or "").strip():
+        task_data["last_done_date"] = "2026-10-01"
 
     new_task = Task(**task_data)
     db.add(new_task)

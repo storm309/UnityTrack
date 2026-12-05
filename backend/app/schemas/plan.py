@@ -1,6 +1,6 @@
 """Pydantic schemas for CP-SAT maintenance schedule plans, blocks, and benchmark metrics."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,9 @@ class PlanGenerateRequest(BaseModel):
     )
     allow_adjacent_sections: bool = Field(
         default=False, description="Allow bundling across adjacent physical sections"
+    )
+    horizon_days: Literal[7, 14, 30] = Field(
+        default=7, description="Planning horizon in days (7, 14, or 30)"
     )
 
 
@@ -58,6 +61,7 @@ class PlannedBlockResponse(BaseModel):
     is_cross_departmental: bool
     requires_power_off: bool
     requires_track_block: bool
+    direction: str = Field(default="UP", description="Track line direction: UP | DOWN")
     tasks: List[PlannedTaskResponse]
 
 

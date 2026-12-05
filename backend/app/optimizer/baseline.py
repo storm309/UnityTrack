@@ -47,8 +47,8 @@ def schedule_siloed_baseline(
     all_assignments: List[ScheduledTaskAssignment] = []
     block_counter = 1
 
-    # Track occupied intervals on each section: list of (start_min, end_min, block_id)
-    occupied_by_section: Dict[str, List[tuple[int, int]]] = {}
+    # Track occupied intervals on each (section, direction): list of (start_min, end_min)
+    occupied_by_section: Dict[tuple[str, str], List[tuple[int, int]]] = {}
 
     # Track crew used per department in each window: (window_id, department) -> crew_used
     window_crew_used: Dict[tuple[str, str], int] = {}
@@ -56,10 +56,11 @@ def schedule_siloed_baseline(
     # Sort windows by start_min ascending for greedy earliest search
     sorted_windows = sorted(block_windows, key=lambda w: (w["start_min"], w["end_min"]))
 
-    # Index windows by section
-    windows_by_sec: Dict[str, List[Dict[str, Any]]] = {}
+    # Index windows by (section, direction)
+    windows_by_sec: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
     for w in sorted_windows:
-        windows_by_sec.setdefault(w["section_id"], []).append(w)
+        key = (w["section_id"], w.get("direction", "UP").upper())
+        windows_by_sec.setdefault(key, []).append(w)
 
     delayed_tasks_count = 0
     total_delay_minutes = 0
@@ -78,7 +79,8 @@ def schedule_siloed_baseline(
         dept_disruption = 0
 
         for t in sorted_dept_tasks:
-            sec_windows = windows_by_sec.get(t.section_id, [])
+            sec_dir_key = (t.section_id, t.direction.upper())
+            sec_windows = windows_by_sec.get(sec_dir_key, [])
             scheduled = False
 
             # Search for earliest feasible window meeting task requirements
@@ -98,7 +100,7 @@ def schedule_siloed_baseline(
 
                 # In baseline siloed mode: search for free sub-interval within window w
                 sec_occupied = sorted(
-                    occupied_by_section.get(t.section_id, []), key=lambda x: x[0]
+                    occupied_by_section.get(sec_dir_key, []), key=lambda x: x[0]
                 )
 
                 cursor = max(w_start, t.earliest_start)
@@ -137,6 +139,7 @@ def schedule_siloed_baseline(
                     departments=[dept],
                     requires_power_off=t.requires_power_off,
                     requires_track_block=t.requires_track_block,
+                    direction=t.direction,
                 )
 
                 assignment = ScheduledTaskAssignment(
@@ -153,7 +156,7 @@ def schedule_siloed_baseline(
 
                 all_blocks.append(new_block)
                 all_assignments.append(assignment)
-                occupied_by_section.setdefault(t.section_id, []).append(
+                occupied_by_section.setdefault(sec_dir_key, []).append(
                     (earliest_possible, candidate_finish)
                 )
                 window_crew_used[(w_id, dept)] = current_crew + t.crew_needed

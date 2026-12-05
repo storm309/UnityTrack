@@ -23,6 +23,7 @@ Indian Railways Maintenance Bundling Rules:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -44,6 +45,9 @@ class TaskItem:
     crew_needed: int
     requires_power_off: bool = False
     requires_track_block: bool = True
+    requires_snt_disconnection: bool = False
+    direction: str = "UP"  # UP | DOWN
+    km_post: Optional[float] = None
     criticality: int = 3
     defect_severity: int = 3
     priority_score: float = 0.0
@@ -60,6 +64,8 @@ class SectionInfo:
     corridor_id: str
     name: str
     order_index: int
+    km_start: float = 0.0
+    km_end: float = 0.0
 
 
 @dataclass
@@ -89,6 +95,7 @@ class CompatibilityResult:
     disruption_savings_min: int = 0
     requires_power_off: bool = False
     requires_track_block: bool = True
+    requires_snt_disconnection: bool = False
     reasons: List[str] = field(default_factory=list)
 
 
@@ -117,14 +124,23 @@ class BundleCandidate:
     tasks_summary: List[Dict[str, Any]]
 
 
+# Coordination & proximity constants (SIH26027)
+COORDINATION_DILATION_FACTOR = 1.15
+MAX_SPATIAL_PROXIMITY_KM = 5.0
+MAX_DEADLINE_ALIGNMENT_MIN = 2880  # 48 hours
+
 # Conflict code constants
 CONFLICT_CORRIDOR_MISMATCH = "CORRIDOR_MISMATCH"
+CONFLICT_DIRECTION_MISMATCH = "DIRECTION_MISMATCH"
 CONFLICT_SECTION_MISMATCH = "SECTION_MISMATCH"
 CONFLICT_SECTION_NOT_ADJACENT = "SECTION_NOT_ADJACENT"
+CONFLICT_SPATIAL_PROXIMITY = "SPATIAL_PROXIMITY_EXCEEDED"
 CONFLICT_WINDOW_DISJOINT = "WINDOW_DISJOINT"
 CONFLICT_WINDOW_TOO_SHORT = "WINDOW_TOO_SHORT"
+CONFLICT_DEADLINE_MISALIGNED = "DEADLINE_MISALIGNED"
 CONFLICT_CREW_CAPACITY_EXCEEDED = "CREW_CAPACITY_EXCEEDED"
 CONFLICT_SAFETY_LIVE_LINE = "SAFETY_CONFLICT_LIVE_LINE"
+CONFLICT_SAFETY_SNT_DISCONNECTION = "SAFETY_CONFLICT_SNT_DISCONNECTION"
 
 
 def check_pairwise_compatibility(
@@ -149,7 +165,17 @@ def check_pairwise_compatibility(
             ),
         )
 
-    # 2. Geographic Check: Section
+    # 1b. Track Direction Check (UP vs DOWN line)
+    if task_a.direction.upper() != task_b.direction.upper():
+        return CompatibilityResult(
+            is_compatible=False,
+            conflict_code=CONFLICT_DIRECTION_MISMATCH,
+            conflict_reason=(
+                f"Tasks are on different track lines: '{task_a.direction}' vs '{task_b.direction}'"
+            ),
+        )
+
+    # 2. Geographic Check: Section & Spatial Proximity (<= 5.0 km)
     if task_a.section_id != task_b.section_id:
         if not cfg.allow_adjacent_sections:
             return CompatibilityResult(
@@ -183,13 +209,46 @@ def check_pairwise_compatibility(
                 conflict_reason=f"Section metadata unavailable to verify adjacency for '{task_a.section_id}' and '{task_b.section_id}'",
             )
     else:
-        reasons.append(f"Same physical track section '{task_a.section_id}'")
+        reasons.append(f"Same physical track section '{task_a.section_id}' ({task_a.direction} line)")
+
+    if task_a.km_post is not None and task_b.km_post is not None:
+        spatial_dist = abs(task_a.km_post - task_b.km_post)
+        if spatial_dist > MAX_SPATIAL_PROXIMITY_KM:
+            return CompatibilityResult(
+                is_compatible=False,
+                conflict_code=CONFLICT_SPATIAL_PROXIMITY,
+                conflict_reason=(
+                    f"Tasks are {spatial_dist:.1f} km apart, exceeding {MAX_SPATIAL_PROXIMITY_KM:.1f} km proximity limit"
+                ),
+            )
+        reasons.append(f"Spatial proximity {spatial_dist:.1f} km <= {MAX_SPATIAL_PROXIMITY_KM:.1f} km")
+    elif (
+        task_a.section_id != task_b.section_id
+        and section_map
+        and task_a.section_id in section_map
+        and task_b.section_id in section_map
+    ):
+        sec_a = section_map[task_a.section_id]
+        sec_b = section_map[task_b.section_id]
+        if sec_a.km_end > sec_a.km_start and sec_b.km_end > sec_b.km_start:
+            gap_km = max(0.0, max(sec_a.km_start, sec_b.km_start) - min(sec_a.km_end, sec_b.km_end))
+            if gap_km > MAX_SPATIAL_PROXIMITY_KM:
+                return CompatibilityResult(
+                    is_compatible=False,
+                    conflict_code=CONFLICT_SPATIAL_PROXIMITY,
+                    conflict_reason=(
+                        f"Sections '{task_a.section_id}' and '{task_b.section_id}' are {gap_km:.1f} km apart"
+                    ),
+                )
 
     # 3. Department & Safety Matrix: Determine Execution Mode & Safety Requirements
     dept_a = task_a.department.upper()
     dept_b = task_b.department.upper()
     requires_power_off = task_a.requires_power_off or task_b.requires_power_off
     requires_track_block = task_a.requires_track_block or task_b.requires_track_block
+    requires_snt_disconnection = (
+        task_a.requires_snt_disconnection or task_b.requires_snt_disconnection
+    )
 
     # Determine execution mode: PARALLEL or SEQUENTIAL
     if dept_a != dept_b:
@@ -217,21 +276,38 @@ def check_pairwise_compatibility(
             reasons.append("Coordinated OHE power-off allows parallel track civil works with safe earthing")
 
         elif dept_pair == {"ENGINEERING", "SNT"}:
+            # Safety check: S&T gear disconnection memo (Form S&T-T/351) required
+            if not task_a.requires_snt_disconnection and not task_b.requires_snt_disconnection:
+                return CompatibilityResult(
+                    is_compatible=False,
+                    conflict_code=CONFLICT_SAFETY_SNT_DISCONNECTION,
+                    conflict_reason=(
+                        "Safety violation: Engineering + S&T bundling requires S&T gear disconnection memo (requires_snt_disconnection)"
+                    ),
+                )
+            requires_snt_disconnection = True
+
             # Check for physical track machine vs track circuit lead interference
+            eng_task = task_a if dept_a == "ENGINEERING" else task_b
+            snt_task = task_b if dept_b == "SNT" else task_a
             is_heavy_track_machine = any(
-                keyword in task_a.asset_type.lower() or keyword in task_a.title.lower()
+                keyword in eng_task.asset_type.lower() or keyword in eng_task.title.lower()
                 for keyword in ["tamping", "grinding", "ballast", "renewal"]
             )
-            is_track_circuit = "circuit" in task_b.asset_type.lower() or "circuit" in task_b.title.lower()
+            is_track_circuit = (
+                "circuit" in snt_task.asset_type.lower() or "circuit" in snt_task.title.lower()
+            )
 
             if is_heavy_track_machine and is_track_circuit:
                 execution_mode = "SEQUENTIAL"
                 reasons.append(
-                    "Heavy track machine and track circuit testing must run sequentially to avoid sensor damage"
+                    "Heavy track machine and track circuit testing must run sequentially under S&T disconnection memo"
                 )
             else:
                 execution_mode = "PARALLEL"
-                reasons.append("Civil track maintenance and S&T signaling work operate in parallel")
+                reasons.append(
+                    "Civil track maintenance and S&T signaling work operate in parallel with S&T disconnection memo"
+                )
 
         else:
             execution_mode = "PARALLEL"
@@ -270,12 +346,13 @@ def check_pairwise_compatibility(
             execution_mode = "SEQUENTIAL"
             reasons.append("Same-department tasks execute sequentially")
 
-    # 4. Compute Duration & Disruption Savings
+    # 4. Compute Duration & Disruption Savings (with coordination dilation delta = 1.15)
     if execution_mode == "PARALLEL":
-        combined_duration = max(task_a.duration_min, task_b.duration_min)
-        disruption_savings = (task_a.duration_min + task_b.duration_min) - combined_duration
+        base_max_duration = max(task_a.duration_min, task_b.duration_min)
+        combined_duration = math.ceil(base_max_duration * COORDINATION_DILATION_FACTOR)
+        disruption_savings = max(0, (task_a.duration_min + task_b.duration_min) - combined_duration)
         reasons.append(
-            f"Parallel execution duration = max({task_a.duration_min}, {task_b.duration_min}) = {combined_duration} min"
+            f"Parallel execution duration = ceil(max({task_a.duration_min}, {task_b.duration_min}) * {COORDINATION_DILATION_FACTOR}) = {combined_duration} min"
         )
     else:
         combined_duration = task_a.duration_min + task_b.duration_min
@@ -284,7 +361,16 @@ def check_pairwise_compatibility(
             f"Sequential execution duration = {task_a.duration_min} + {task_b.duration_min} = {combined_duration} min"
         )
 
-    # 5. Temporal Check: Feasible Overlap Window
+    # 5. Temporal Check: Deadline Alignment (<= 48h) & Feasible Overlap Window
+    deadline_diff = abs(task_a.deadline - task_b.deadline)
+    if deadline_diff > MAX_DEADLINE_ALIGNMENT_MIN:
+        return CompatibilityResult(
+            is_compatible=False,
+            conflict_code=CONFLICT_DEADLINE_MISALIGNED,
+            conflict_reason=(
+                f"Task deadlines differ by {deadline_diff} min (> {MAX_DEADLINE_ALIGNMENT_MIN} min / 48 h alignment limit)"
+            ),
+        )
     overlap_start = max(task_a.earliest_start, task_b.earliest_start)
     overlap_deadline = min(task_a.deadline, task_b.deadline)
 
@@ -340,6 +426,7 @@ def check_pairwise_compatibility(
         disruption_savings_min=disruption_savings,
         requires_power_off=requires_power_off,
         requires_track_block=requires_track_block,
+        requires_snt_disconnection=requires_snt_disconnection,
         reasons=reasons,
     )
 
@@ -396,11 +483,24 @@ def compute_bundle_metrics(
                     has_sequential = True
 
     # Cross-departmental coordination runs concurrently in the same block window
+    # Apply coordination dilation factor (delta = 1.15) to parallel tasks in multi-task bundles
     if len(dept_groups) > 1:
         has_parallel = True
-        bundle_duration = max(dept_durations.values())
+        seq_eng_duration = (
+            dept_durations.get("ENGINEERING", 0)
+            if len(dept_groups.get("ENGINEERING", [])) > 1
+            else 0
+        )
+        dilated_parallel_duration = math.ceil(
+            max(t.duration_min for t in tasks) * COORDINATION_DILATION_FACTOR
+        )
+        bundle_duration = max(seq_eng_duration, dilated_parallel_duration)
     else:
-        bundle_duration = next(iter(dept_durations.values()))
+        raw_duration = next(iter(dept_durations.values()))
+        if len(tasks) > 1 and has_parallel:
+            bundle_duration = math.ceil(raw_duration * COORDINATION_DILATION_FACTOR)
+        else:
+            bundle_duration = raw_duration
 
     # Determine execution mode label
     if has_sequential and has_parallel:
@@ -450,16 +550,14 @@ def find_candidate_bundles(
     if len(tasks) < 2:
         return candidates
 
-    # Group tasks by section for efficiency (since same section is default)
-    # If adjacent sections allowed, group by corridor
+    # Group tasks by (corridor, direction) or (section, direction)
+    groups: Dict[Tuple[str, str], List[TaskItem]] = {}
     if cfg.allow_adjacent_sections:
-        groups: Dict[str, List[TaskItem]] = {}
         for t in tasks:
-            groups.setdefault(t.corridor_id, []).append(t)
+            groups.setdefault((t.corridor_id, t.direction.upper()), []).append(t)
     else:
-        groups = {}
         for t in tasks:
-            groups.setdefault(t.section_id, []).append(t)
+            groups.setdefault((t.section_id, t.direction.upper()), []).append(t)
 
     for _, group_tasks in groups.items():
         if len(group_tasks) < 2:

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,14 +19,17 @@ from app.models.domain import (
     Task,
     TrainSlot,
 )
+from app.optimizer.baseline import schedule_siloed_baseline
 from app.optimizer.bundling import SectionInfo, TaskItem
 from app.optimizer.priority import calculate_task_priority
 from app.optimizer.scenario import (
     ScenarioOverlayData,
     ScenarioSimulationResult,
+    apply_scenario_overlay,
     compare_scenario_simulations,
     run_scenario_simulation,
 )
+from app.schemas.plan import ComparisonMetricsResponse
 from app.schemas.scenario import (
     DelayedTaskSummary,
     EmergencyTaskInput,
@@ -67,9 +71,15 @@ def _extract_task_item(t: Task, corridor_id: str) -> TaskItem:
         crew_needed=t.crew_needed,
         requires_power_off=t.requires_power_off,
         requires_track_block=t.requires_track_block,
+        requires_snt_disconnection=getattr(t, "requires_snt_disconnection", False),
+        direction=getattr(t, "direction", "UP"),
+        km_post=getattr(t, "km_post", None),
         criticality=t.criticality,
         defect_severity=t.defect_severity,
         priority_score=priority_res.score,
+        traffic_impact=t.traffic_impact,
+        due_date=t.due_date,
+        last_done_date=t.last_done_date,
     )
 
 
@@ -100,9 +110,15 @@ def _convert_emergency_task(emg: EmergencyTaskInput, idx: int, corridor_id: str 
         crew_needed=emg.crew_needed,
         requires_power_off=emg.requires_power_off,
         requires_track_block=emg.requires_track_block,
+        requires_snt_disconnection=emg.requires_snt_disconnection,
+        direction=emg.direction,
+        km_post=emg.km_post,
         criticality=emg.criticality,
         defect_severity=emg.defect_severity,
         priority_score=priority_res.score,
+        traffic_impact=emg.traffic_impact,
+        due_date=today_str,
+        last_done_date=today_str,
     )
 
 
@@ -119,7 +135,12 @@ def _load_base_railway_data(
     sections = db.query(Section).all()
     section_map: Dict[str, SectionInfo] = {
         s.id: SectionInfo(
-            id=s.id, corridor_id=s.corridor_id, name=s.name, order_index=s.order_index
+            id=s.id,
+            corridor_id=s.corridor_id,
+            name=s.name,
+            order_index=s.order_index,
+            km_start=s.km_start,
+            km_end=s.km_end,
         )
         for s in sections
     }
@@ -145,6 +166,7 @@ def _load_base_railway_data(
             "end_min": w.end_min,
             "duration_min": w.duration_min,
             "is_night_window": w.is_night_window,
+            "direction": getattr(w, "direction", "UP"),
         }
         for w in windows
     ]
@@ -158,6 +180,7 @@ def _load_base_railway_data(
             "end_min": tr.end_min,
             "train_no": tr.train_no,
             "priority": tr.priority,
+            "direction": getattr(tr, "direction", "UP"),
         }
         for tr in trains
     ]
@@ -196,6 +219,7 @@ def _build_overlay_data(
             "start_min": ts.start_min,
             "end_min": ts.end_min,
             "priority": ts.priority,
+            "direction": ts.direction,
         }
         for idx, ts in enumerate(params.add_train_slots, start=1)
     ]
@@ -227,7 +251,7 @@ def _build_overlay_data(
     status_code=status.HTTP_201_CREATED,
     summary="Run a what-if scenario on top of base data without mutating it",
 )
-def run_scenario(
+async def run_scenario(
     payload: ScenarioRunRequest,
     db: Session = Depends(get_db),
 ) -> ScenarioDetailResponse:
@@ -246,7 +270,8 @@ def run_scenario(
         section_map=section_map,
     )
 
-    result = run_scenario_simulation(
+    result = await run_in_threadpool(
+        run_scenario_simulation,
         base_tasks=base_tasks,
         base_windows=base_windows,
         base_train_slots=base_trains,
@@ -262,10 +287,96 @@ def run_scenario(
     if payload.save_scenario:
         if result.status in ("OPTIMAL", "FEASIBLE"):
             plan_id = f"PLAN-{uuid.uuid4().hex[:8].upper()}"
+
+            # Compute siloed baseline on the exact same scenario overlay for comparison deltas
+            scen_tasks, scen_windows, _, scen_capacities, _ = apply_scenario_overlay(
+                base_tasks=base_tasks,
+                base_windows=base_windows,
+                base_train_slots=base_trains,
+                base_capacities=base_capacities,
+                overlay=overlay,
+            )
+            baseline_res = await run_in_threadpool(
+                schedule_siloed_baseline,
+                tasks=scen_tasks,
+                block_windows=scen_windows,
+                crew_capacities=scen_capacities,
+            )
+            blk_red = max(0, baseline_res.total_blocks - result.total_blocks)
+            blk_red_pct = (
+                round((blk_red / baseline_res.total_blocks) * 100.0, 1)
+                if baseline_res.total_blocks > 0
+                else 0.0
+            )
+            dis_save = max(0, baseline_res.total_disruption_minutes - result.total_disruption_minutes)
+            dis_save_pct = (
+                round((dis_save / baseline_res.total_disruption_minutes) * 100.0, 1)
+                if baseline_res.total_disruption_minutes > 0
+                else 0.0
+            )
+            comparison_dict = ComparisonMetricsResponse(
+                baseline_blocks=baseline_res.total_blocks,
+                optimized_blocks=result.total_blocks,
+                block_reduction_count=blk_red,
+                block_reduction_pct=blk_red_pct,
+                baseline_disruption_min=baseline_res.total_disruption_minutes,
+                optimized_disruption_min=result.total_disruption_minutes,
+                disruption_savings_min=dis_save,
+                disruption_savings_pct=dis_save_pct,
+            ).model_dump()
+
+            plan_params = payload.params.model_dump()
+            plan_params["metrics"] = {
+                "total_blocks": result.total_blocks,
+                "total_disruption_minutes": result.total_disruption_minutes,
+                "cross_departmental_blocks": result.cross_departmental_blocks,
+                "tasks_scheduled": result.tasks_scheduled,
+                "delayed_tasks": result.delayed_tasks,
+                "solve_time_seconds": result.solve_time_seconds,
+                "objective_value": result.objective_value,
+            }
+            plan_params["comparison"] = comparison_dict
+            if result.validation is not None:
+                plan_params["validation"] = {
+                    "is_valid": result.validation.is_valid,
+                    "total_violations": result.validation.total_violations,
+                    "violations": result.validation.violations,
+                    "checks_passed": result.validation.checks_passed,
+                }
+            plan_params["overlay_tasks"] = {
+                t.id: {
+                    "task_id": t.id,
+                    "title": t.title,
+                    "department": t.department,
+                    "section_id": t.section_id,
+                    "asset_type": t.asset_type,
+                    "duration_min": t.duration_min,
+                    "earliest_start": t.earliest_start,
+                    "deadline": t.deadline,
+                    "crew_needed": t.crew_needed,
+                    "requires_power_off": t.requires_power_off,
+                    "requires_track_block": t.requires_track_block,
+                    "requires_snt_disconnection": t.requires_snt_disconnection,
+                    "direction": t.direction,
+                    "priority_score": t.priority_score,
+                }
+                for t in overlay.add_tasks
+            }
+            plan_params["task_assignments"] = {
+                a.task_id: {
+                    "start_min": a.start_min,
+                    "duration_min": a.duration_min,
+                    "finish_min": a.finish_min,
+                    "is_delayed": a.is_delayed,
+                    "delay_minutes": a.delay_minutes,
+                }
+                for a in result.task_assignments
+            }
+
             db_plan = Plan(
                 id=plan_id,
                 name=f"Plan for Scenario: {payload.name}",
-                scenario_params=payload.params.model_dump(),
+                scenario_params=plan_params,
                 status=result.status,
             )
             db.add(db_plan)
@@ -279,6 +390,7 @@ def run_scenario(
                     end_min=b.end_min,
                     task_ids=b.task_ids,
                     departments=b.departments,
+                    direction=b.direction,
                 )
                 db.add(p_block)
 
@@ -372,7 +484,7 @@ def run_scenario(
     status_code=status.HTTP_200_OK,
     summary="Compare 2 to 4 what-if scenarios side-by-side with objective ranking",
 )
-def compare_scenarios(
+async def compare_scenarios(
     payload: ScenarioCompareRequest,
     db: Session = Depends(get_db),
 ) -> ScenarioComparisonResponse:
@@ -389,7 +501,8 @@ def compare_scenarios(
     baseline_result: Optional[ScenarioSimulationResult] = None
     if payload.include_baseline:
         base_overlay = ScenarioOverlayData(name="Standard Base (No Overlays)")
-        baseline_result = run_scenario_simulation(
+        baseline_result = await run_in_threadpool(
+            run_scenario_simulation,
             base_tasks=base_tasks,
             base_windows=base_windows,
             base_train_slots=base_trains,
@@ -417,7 +530,8 @@ def compare_scenarios(
             section_map=section_map,
         )
 
-        sim_res = run_scenario_simulation(
+        sim_res = await run_in_threadpool(
+            run_scenario_simulation,
             base_tasks=base_tasks,
             base_windows=base_windows,
             base_train_slots=base_trains,
@@ -427,7 +541,8 @@ def compare_scenarios(
         )
         simulated_results.append(sim_res)
 
-    comparison = compare_scenario_simulations(
+    comparison = await run_in_threadpool(
+        compare_scenario_simulations,
         scenarios=simulated_results,
         reference_result=baseline_result,
     )

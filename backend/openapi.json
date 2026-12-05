@@ -6,6 +6,32 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "API Root",
+        "description": "Return service metadata and navigation endpoints.",
+        "operationId": "read_root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Read Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -21,6 +47,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/defaults": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Canonical optimizer and priority weight defaults",
+        "description": "Expose canonical priority weights and solver defaults as single source of truth.",
+        "operationId": "get_config_defaults_api_config_defaults_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Config Defaults Api Config Defaults Get"
                 }
               }
             }
@@ -1368,7 +1418,8 @@
                 "$ref": "#/components/schemas/SeedRequest",
                 "default": {
                   "seed": 42,
-                  "reset": true
+                  "reset": true,
+                  "horizon_days": 7
                 }
               }
             }
@@ -1432,6 +1483,12 @@
             "type": "boolean",
             "title": "Is Night Window",
             "description": "True if window occurs during night traffic lull"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
           }
         },
         "type": "object",
@@ -1994,6 +2051,34 @@
             "description": "Whether absolute track block is required",
             "default": true
           },
+          "requires_snt_disconnection": {
+            "type": "boolean",
+            "title": "Requires Snt Disconnection",
+            "description": "Whether S&T gear disconnection memo is satisfied",
+            "default": false
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
+          },
+          "km_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Post",
+            "description": "Kilometer post location along section"
+          },
           "criticality": {
             "type": "integer",
             "maximum": 5.0,
@@ -2363,6 +2448,17 @@
             "title": "Allow Adjacent Sections",
             "description": "Allow bundling across adjacent physical sections",
             "default": false
+          },
+          "horizon_days": {
+            "type": "integer",
+            "enum": [
+              7,
+              14,
+              30
+            ],
+            "title": "Horizon Days",
+            "description": "Planning horizon in days (7, 14, or 30)",
+            "default": 7
           }
         },
         "type": "object",
@@ -2698,6 +2794,12 @@
           "requires_track_block": {
             "type": "boolean",
             "title": "Requires Track Block"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
           },
           "tasks": {
             "items": {
@@ -3749,6 +3851,17 @@
             "title": "Reset",
             "description": "Clear existing data before seeding",
             "default": true
+          },
+          "horizon_days": {
+            "type": "integer",
+            "enum": [
+              7,
+              14,
+              30
+            ],
+            "title": "Horizon Days",
+            "description": "Planning horizon in days (7, 14, or 30)",
+            "default": 7
           }
         },
         "type": "object",
@@ -3837,7 +3950,8 @@
           "last_done_date": {
             "type": "string",
             "title": "Last Done Date",
-            "description": "ISO date string of last maintenance"
+            "description": "ISO date string of last maintenance",
+            "default": "2026-10-01"
           },
           "due_date": {
             "type": "string",
@@ -3869,6 +3983,34 @@
             "description": "Whether track line block is required",
             "default": true
           },
+          "requires_snt_disconnection": {
+            "type": "boolean",
+            "title": "Requires Snt Disconnection",
+            "description": "Whether S&T gear disconnection memo (Form S&T-T/351) is satisfied",
+            "default": false
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
+          },
+          "km_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Post",
+            "description": "Kilometer post location along the section"
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -3899,7 +4041,6 @@
           "deadline",
           "criticality",
           "defect_severity",
-          "last_done_date",
           "due_date",
           "traffic_impact",
           "crew_needed"
@@ -3963,7 +4104,8 @@
           "last_done_date": {
             "type": "string",
             "title": "Last Done Date",
-            "description": "ISO date string of last maintenance"
+            "description": "ISO date string of last maintenance",
+            "default": "2026-10-01"
           },
           "due_date": {
             "type": "string",
@@ -3995,6 +4137,34 @@
             "description": "Whether track line block is required",
             "default": true
           },
+          "requires_snt_disconnection": {
+            "type": "boolean",
+            "title": "Requires Snt Disconnection",
+            "description": "Whether S&T gear disconnection memo (Form S&T-T/351) is satisfied",
+            "default": false
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
+          },
+          "km_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Post",
+            "description": "Kilometer post location along the section"
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -4018,7 +4188,6 @@
           "deadline",
           "criticality",
           "defect_severity",
-          "last_done_date",
           "due_date",
           "traffic_impact",
           "crew_needed",
@@ -4242,6 +4411,43 @@
             ],
             "title": "Requires Track Block"
           },
+          "requires_snt_disconnection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires Snt Disconnection"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UP",
+                  "DOWN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "km_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Post"
+          },
           "status": {
             "anyOf": [
               {
@@ -4300,6 +4506,16 @@
             "title": "Priority",
             "description": "Train priority (1 highest)",
             "default": 1
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
           }
         },
         "type": "object",
@@ -4348,6 +4564,12 @@
             "type": "integer",
             "title": "Priority",
             "description": "Train priority (1 highest to 5 lowest)"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "description": "Track line direction: UP | DOWN",
+            "default": "UP"
           }
         },
         "type": "object",

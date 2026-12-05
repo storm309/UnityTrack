@@ -10,6 +10,8 @@ Verifies:
 7. REST API lifecycle: run, list, get, compare, delete.
 """
 
+from typing import Generator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -28,7 +30,7 @@ CAPACITIES = {"ENGINEERING": 4, "TRACTION": 2, "SNT": 3}
 
 
 @pytest.fixture(scope="module")
-def api_client() -> TestClient:
+def api_client() -> Generator[TestClient, None, None]:
     """Fixture providing initialized database and test HTTP client."""
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
@@ -339,6 +341,47 @@ def test_scenario_crud_lifecycle(api_client: TestClient) -> None:
     assert get_resp.status_code == 200
     assert get_resp.json()["id"] == scen_id
     assert get_resp.json()["name"] == "Lifecycle Test Scenario"
+
+    # 3b. Run feasible scenario with an injected emergency task and verify saved plan persistence
+    feasible_payload = {
+        "name": "Feasible Emergency Plan Persistence",
+        "description": "Testing saved plan metrics and overlay task",
+        "params": {
+            "add_tasks": [
+                {
+                    "id": "EMG-PERSIST-001",
+                    "title": "[EMERGENCY] Broken Rail Weld",
+                    "department": "ENGINEERING",
+                    "section_id": "SEC-01",
+                    "asset_type": "Rails",
+                    "duration_min": 90,
+                    "earliest_start": 60,
+                    "deadline": 1440,
+                    "crew_needed": 2,
+                    "requires_power_off": False,
+                    "requires_track_block": True,
+                }
+            ],
+        },
+        "save_scenario": True,
+    }
+    feas_resp = api_client.post("/api/scenarios/run", json=feasible_payload)
+    assert feas_resp.status_code == 201
+    feas_scen_id = feas_resp.json()["id"]
+    plan_id = feas_resp.json()["plan_id"]
+    assert plan_id is not None
+
+    plan_resp = api_client.get(f"/api/plans/{plan_id}")
+    assert plan_resp.status_code == 200
+    plan_data = plan_resp.json()
+    assert plan_data["metrics"]["tasks_scheduled"] > 0
+    assert plan_data["metrics"]["total_disruption_minutes"] > 0
+    assert plan_data["comparison"] is not None
+    all_plan_task_ids = [
+        t["task_id"] for blk in plan_data["planned_blocks"] for t in blk["tasks"]
+    ]
+    assert "EMG-PERSIST-001" in all_plan_task_ids
+    api_client.delete(f"/api/scenarios/{feas_scen_id}")
 
     # 4. Delete scenario
     del_resp = api_client.delete(f"/api/scenarios/{scen_id}")

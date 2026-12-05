@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,7 +48,9 @@ class TaskBase(BaseModel):
     deadline: int = Field(gt=0, description="Hard deadline minute from horizon start")
     criticality: int = Field(ge=1, le=5, description="Asset criticality (1 to 5)")
     defect_severity: int = Field(ge=1, le=5, description="Defect severity (1 to 5)")
-    last_done_date: str = Field(description="ISO date string of last maintenance")
+    last_done_date: str = Field(
+        default="2026-10-01", description="ISO date string of last maintenance"
+    )
     due_date: str = Field(description="ISO date string when maintenance is due")
     traffic_impact: float = Field(
         ge=0.0, le=1.0, description="Normalized traffic impact factor (0.0 to 1.0)"
@@ -59,6 +61,16 @@ class TaskBase(BaseModel):
     )
     requires_track_block: bool = Field(
         default=True, description="Whether track line block is required"
+    )
+    requires_snt_disconnection: bool = Field(
+        default=False,
+        description="Whether S&T gear disconnection memo (Form S&T-T/351) is satisfied",
+    )
+    direction: Literal["UP", "DOWN"] = Field(
+        default="UP", description="Track line direction: UP | DOWN"
+    )
+    km_post: Optional[float] = Field(
+        default=None, description="Kilometer post location along the section"
     )
     status: str = Field(
         default="PENDING", description="Task status (PENDING, SCHEDULED, COMPLETED, CANCELLED)"
@@ -87,6 +99,9 @@ class TaskUpdate(BaseModel):
     crew_needed: Optional[int] = Field(default=None, gt=0)
     requires_power_off: Optional[bool] = None
     requires_track_block: Optional[bool] = None
+    requires_snt_disconnection: Optional[bool] = None
+    direction: Optional[Literal["UP", "DOWN"]] = None
+    km_post: Optional[float] = None
     status: Optional[str] = None
 
 
@@ -105,6 +120,7 @@ class TrainSlotResponse(BaseModel):
     start_min: int = Field(description="Occupancy start minute from horizon start")
     end_min: int = Field(description="Occupancy end minute from horizon start")
     priority: int = Field(description="Train priority (1 highest to 5 lowest)")
+    direction: str = Field(default="UP", description="Track line direction: UP | DOWN")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -117,6 +133,7 @@ class BlockWindowResponse(BaseModel):
     end_min: int = Field(description="Window end minute from horizon start")
     duration_min: int = Field(description="Duration in minutes")
     is_night_window: bool = Field(description="True if window occurs during night traffic lull")
+    direction: str = Field(default="UP", description="Track line direction: UP | DOWN")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -134,6 +151,9 @@ class ResourceResponse(BaseModel):
 class SeedRequest(BaseModel):
     seed: int = Field(default=42, description="Random seed for deterministic generation")
     reset: bool = Field(default=True, description="Clear existing data before seeding")
+    horizon_days: Literal[7, 14, 30] = Field(
+        default=7, description="Planning horizon in days (7, 14, or 30)"
+    )
 
 
 class SeedResponse(BaseModel):

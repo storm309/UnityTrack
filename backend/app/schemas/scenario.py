@@ -1,6 +1,6 @@
 """Pydantic schemas for Section 5 What-If Scenario Simulator."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,11 @@ class EmergencyTaskInput(BaseModel):
     crew_needed: int = Field(1, ge=1, le=10, description="Number of crews required")
     requires_power_off: bool = Field(False, description="Whether traction power shutdown is required")
     requires_track_block: bool = Field(True, description="Whether absolute track block is required")
+    requires_snt_disconnection: bool = Field(
+        False, description="Whether S&T gear disconnection memo is satisfied"
+    )
+    direction: Literal["UP", "DOWN"] = Field("UP", description="Track line direction: UP | DOWN")
+    km_post: Optional[float] = Field(None, description="Kilometer post location along section")
     criticality: int = Field(5, ge=1, le=5, description="Criticality rating (default 5 for emergencies)")
     defect_severity: int = Field(5, ge=1, le=5, description="Defect severity (default 5 for emergencies)")
     traffic_impact: float = Field(0.8, ge=0.0, le=1.0, description="Traffic impact score")
@@ -47,6 +52,7 @@ class TrainSlotInput(BaseModel):
     start_min: int = Field(..., ge=0, description="Arrival / entry minute into section")
     end_min: int = Field(..., gt=0, description="Departure / exit minute from section")
     priority: int = Field(1, ge=1, le=5, description="Train priority (1 highest)")
+    direction: Literal["UP", "DOWN"] = Field("UP", description="Track line direction: UP | DOWN")
 
 
 class ScenarioWeightOverrides(BaseModel):

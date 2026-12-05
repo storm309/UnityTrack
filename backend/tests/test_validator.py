@@ -37,6 +37,8 @@ def make_test_task(
     deadline: int = 500,
     crew: int = 1,
     power_off: bool = False,
+    snt_disconnection: bool = False,
+    direction: str = "UP",
     asset: str = "Track",
 ) -> TaskItem:
     return TaskItem(
@@ -51,20 +53,22 @@ def make_test_task(
         deadline=deadline,
         crew_needed=crew,
         requires_power_off=power_off,
+        requires_snt_disconnection=snt_disconnection,
+        direction=direction,
     )
 
 
 def test_validator_clean_valid_schedule() -> None:
     t1 = make_test_task("T1", dept="ENGINEERING", duration=120, earliest=100, deadline=500)
-    t2 = make_test_task("T2", dept="SNT", duration=90, earliest=100, deadline=500)
+    t2 = make_test_task("T2", dept="SNT", duration=90, earliest=100, deadline=500, snt_disconnection=True)
 
-    # Cross-department parallel block of duration max(120, 90) = 120 min inside WIN-01 [100, 500]
+    # Cross-department parallel block with delta=1.15: ceil(120 * 1.15) = 138 min inside WIN-01 [100, 500]
     block = ScheduledBlock(
         block_id="BLK-01",
         section_id="SEC-01",
         start_min=100,
-        end_min=220,
-        duration_min=120,
+        end_min=238,
+        duration_min=138,
         task_ids=["T1", "T2"],
         departments=["ENGINEERING", "SNT"],
     )
@@ -155,6 +159,36 @@ def test_validator_catches_train_collision() -> None:
 
     assert res.is_valid is False
     assert any("TRAIN_COLLISION" in v for v in res.violations)
+
+
+def test_validator_direction_scoping_ignores_opposite_line_train() -> None:
+    # UP train at [510, 580]; DOWN-line block at [510, 630] inside DOWN window must NOT collide
+    t1 = make_test_task("T1", earliest=100, deadline=900, duration=120, direction="DOWN")
+    down_windows = [
+        {"id": "WIN-DOWN", "section_id": "SEC-01", "start_min": 400, "end_min": 700, "duration_min": 300, "direction": "DOWN"}
+    ]
+    up_trains = [
+        {"id": "TR-UP", "section_id": "SEC-01", "start_min": 510, "end_min": 580, "train_no": "12004", "direction": "UP"}
+    ]
+    block = ScheduledBlock(
+        block_id="BLK-DOWN",
+        section_id="SEC-01",
+        start_min=510,
+        end_min=630,
+        duration_min=120,
+        task_ids=["T1"],
+        departments=["ENGINEERING"],
+        direction="DOWN",
+    )
+    res = validate_schedule(
+        blocks=[block],
+        tasks={"T1": t1},
+        train_slots=up_trains,
+        block_windows=down_windows,
+        crew_capacities=CAPACITIES,
+    )
+    assert res.is_valid is True
+    assert res.total_violations == 0
 
 
 def test_validator_catches_window_confinement_breach() -> None:

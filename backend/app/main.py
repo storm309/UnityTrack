@@ -4,6 +4,7 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.api.bundles import router as bundles_router
 from app.api.corridors import router as corridors_router
@@ -26,6 +27,30 @@ logging.basicConfig(
 logger = logging.getLogger("unitytrack")
 
 
+def _ensure_schema_columns(engine: object) -> None:
+    """Add new SIH26027 columns to existing tables if upgrading an older local DB."""
+    from sqlalchemy.engine import Engine
+
+    assert isinstance(engine, Engine)
+    inspector = inspect(engine)
+    migrations = [
+        ("tasks", "requires_snt_disconnection", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("tasks", "direction", "VARCHAR(8) NOT NULL DEFAULT 'UP'"),
+        ("tasks", "km_post", "FLOAT"),
+        ("train_slots", "direction", "VARCHAR(8) NOT NULL DEFAULT 'UP'"),
+        ("block_windows", "direction", "VARCHAR(8) NOT NULL DEFAULT 'UP'"),
+        ("planned_blocks", "direction", "VARCHAR(8) NOT NULL DEFAULT 'UP'"),
+    ]
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table, column, ddl in migrations:
+            if table not in existing_tables:
+                continue
+            cols = {c["name"] for c in inspector.get_columns(table)}
+            if column not in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup and shutdown lifecycle."""
@@ -34,6 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         from app.database import Base, engine
         Base.metadata.create_all(bind=engine)
+        _ensure_schema_columns(engine)
     except Exception as exc:
         logger.warning("Could not auto-create database tables on startup: %s", exc)
     yield
@@ -62,6 +88,17 @@ def create_app() -> FastAPI:
     )
 
     # Register Routers
+    @app.get("/", tags=["health"], summary="API Root")
+    def read_root() -> dict[str, str]:
+        """Return service metadata and navigation endpoints."""
+        return {
+            "name": "UnityTrack API",
+            "version": "0.1.0",
+            "corridor": "CORR-01",
+            "health_url": "/health",
+            "docs_url": "/docs",
+        }
+
     app.include_router(health_router)
     app.include_router(corridors_router)
     app.include_router(sections_router)

@@ -54,6 +54,7 @@ class ScheduledBlock:
     departments: List[str]
     requires_power_off: bool = False
     requires_track_block: bool = True
+    direction: str = "UP"
 
 
 @dataclass
@@ -106,21 +107,24 @@ def validate_schedule(
             checks_passed.append(f"All {len(expected_task_ids)} expected tasks are scheduled")
 
     # 2. Check Each Block's Confinement in Permissible Windows & Train Collision
-    # Index train slots and block windows by section
-    trains_by_sec: Dict[str, List[Tuple[int, int, str]]] = {}
+    # Index train slots and block windows by (section_id, direction)
+    trains_by_sec_dir: Dict[Tuple[str, str], List[Tuple[int, int, str]]] = {}
     for slot in train_slots:
-        trains_by_sec.setdefault(slot["section_id"], []).append(
+        key = (slot["section_id"], str(slot.get("direction", "UP")).upper())
+        trains_by_sec_dir.setdefault(key, []).append(
             (slot["start_min"], slot["end_min"], slot.get("train_no", "Unknown"))
         )
 
-    windows_by_sec: Dict[str, List[Tuple[int, int]]] = {}
+    windows_by_sec_dir: Dict[Tuple[str, str], List[Tuple[int, int]]] = {}
     for w in block_windows:
-        windows_by_sec.setdefault(w["section_id"], []).append((w["start_min"], w["end_min"]))
+        key = (w["section_id"], str(w.get("direction", "UP")).upper())
+        windows_by_sec_dir.setdefault(key, []).append((w["start_min"], w["end_min"]))
 
-    blocks_by_sec: Dict[str, List[ScheduledBlock]] = {}
+    blocks_by_sec_dir: Dict[Tuple[str, str], List[ScheduledBlock]] = {}
 
     for b in blocks:
-        blocks_by_sec.setdefault(b.section_id, []).append(b)
+        b_dir = b.direction.upper()
+        blocks_by_sec_dir.setdefault((b.section_id, b_dir), []).append(b)
 
         # Check: Start < End
         if b.start_min >= b.end_min:
@@ -134,25 +138,25 @@ def validate_schedule(
                 f"does not match end_min - start_min ({b.end_min - b.start_min})"
             )
 
-        # Check: Confinement within at least one valid BlockWindow
-        sec_windows = windows_by_sec.get(b.section_id, [])
+        # Check: Confinement within at least one valid BlockWindow for (section_id, direction)
+        sec_windows = windows_by_sec_dir.get((b.section_id, b_dir), [])
         is_inside_window = any(
             (w_start <= b.start_min and b.end_min <= w_end) for w_start, w_end in sec_windows
         )
         if not is_inside_window:
             violations.append(
                 f"WINDOW_CONFINEMENT_VIOLATION: Block '{b.block_id}' [{b.start_min}, {b.end_min}] "
-                f"on section '{b.section_id}' is not completely enclosed in any permissible BlockWindow"
+                f"on section '{b.section_id}' ({b_dir}) is not completely enclosed in any permissible BlockWindow"
             )
 
-        # Check: Direct Train Collision
-        sec_trains = trains_by_sec.get(b.section_id, [])
+        # Check: Direct Train Collision scoped by (section_id, direction)
+        sec_trains = trains_by_sec_dir.get((b.section_id, b_dir), [])
         for t_start, t_end, t_no in sec_trains:
             # Overlap exists if start < t_end and end > t_start
             if max(b.start_min, t_start) < min(b.end_min, t_end):
                 violations.append(
                     f"TRAIN_COLLISION: Block '{b.block_id}' [{b.start_min}, {b.end_min}] "
-                    f"collides with Train '{t_no}' [{t_start}, {t_end}] on section '{b.section_id}'"
+                    f"collides with Train '{t_no}' [{t_start}, {t_end}] on section '{b.section_id}' ({b_dir})"
                 )
 
         # 3. Check Tasks inside the Block
@@ -166,6 +170,13 @@ def validate_schedule(
 
             t = tasks[tid]
             block_task_items.append(t)
+
+            # Check direction match
+            if t.direction.upper() != b_dir:
+                violations.append(
+                    f"TASK_DIRECTION_MISMATCH: Task '{t.id}' ({t.direction}) "
+                    f"cannot be scheduled in block '{b.block_id}' ({b_dir})"
+                )
 
             # Check section match (or adjacent if enabled)
             if t.section_id != b.section_id:
@@ -244,8 +255,8 @@ def validate_schedule(
                         f"exceeding window capacity of {cap}"
                     )
 
-    # 7. Check Section Exclusivity (No two blocks on the same section overlap)
-    for sec_id, sec_blocks in blocks_by_sec.items():
+    # 7. Check Section Exclusivity (No two blocks on the same (section, direction) overlap)
+    for (sec_id, sec_dir), sec_blocks in blocks_by_sec_dir.items():
         sorted_sec_blocks = sorted(sec_blocks, key=lambda x: x.start_min)
         for i in range(len(sorted_sec_blocks) - 1):
             curr_b = sorted_sec_blocks[i]
@@ -253,7 +264,7 @@ def validate_schedule(
             if curr_b.end_min > next_b.start_min:
                 violations.append(
                     f"SECTION_BLOCK_OVERLAP: Blocks '{curr_b.block_id}' [{curr_b.start_min}, {curr_b.end_min}] "
-                    f"and '{next_b.block_id}' [{next_b.start_min}, {next_b.end_min}] overlap on section '{sec_id}'"
+                    f"and '{next_b.block_id}' [{next_b.start_min}, {next_b.end_min}] overlap on section '{sec_id}' ({sec_dir})"
                 )
 
     if not any("TRAIN_COLLISION" in v for v in violations):

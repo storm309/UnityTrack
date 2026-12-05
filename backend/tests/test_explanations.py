@@ -11,7 +11,7 @@ Verifies:
 5. REST API Integration: GET /api/plans/{id}/explanations returns 200 OK with valid schema.
 """
 
-from typing import Set
+from typing import Generator, Set
 
 import pytest
 from fastapi.testclient import TestClient
@@ -33,7 +33,7 @@ from app.seed import seed_database
 
 
 @pytest.fixture(scope="module")
-def api_client() -> TestClient:
+def api_client() -> Generator[TestClient, None, None]:
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()

@@ -187,10 +187,14 @@ def apply_scenario_overlay(
             w_st = w["start_min"]
             w_en = w["end_min"]
 
-            # Check collision with any added train slot on this section
+            # Check collision with any added train slot on this (section, direction)
+            w_dir = str(w.get("direction", "UP")).upper()
             collision = False
             for ts in overlay.add_train_slots:
-                if ts.get("section_id") == w_sec:
+                if (
+                    ts.get("section_id") == w_sec
+                    and str(ts.get("direction", "UP")).upper() == w_dir
+                ):
                     ts_st = ts["start_min"]
                     ts_en = ts["end_min"]
                     # Collision if intervals overlap

@@ -19,5 +19,10 @@ def trigger_seed(
     db: Session = Depends(get_db),
 ) -> SeedResponse:
     """Seed or re-seed the database with deterministic synthetic railway data."""
-    summary = seed_database(db, seed=request.seed, reset=request.reset)
+    summary = seed_database(
+        db,
+        seed=request.seed,
+        reset=request.reset,
+        horizon_days=request.horizon_days,
+    )
     return SeedResponse(status="ok", seed=request.seed, records=summary)

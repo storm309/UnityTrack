@@ -83,6 +83,11 @@ class Task(Base):
     crew_needed: Mapped[int] = mapped_column(Integer, nullable=False)
     requires_power_off: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     requires_track_block: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    requires_snt_disconnection: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    direction: Mapped[str] = mapped_column(String(8), default="UP", nullable=False)
+    km_post: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(
         String(32), default="PENDING", nullable=False
     )  # PENDING | SCHEDULED | COMPLETED | CANCELLED
@@ -106,6 +111,7 @@ class TrainSlot(Base):
     start_min: Mapped[int] = mapped_column(Integer, nullable=False)
     end_min: Mapped[int] = mapped_column(Integer, nullable=False)
     priority: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5 (1 highest)
+    direction: Mapped[str] = mapped_column(String(8), default="UP", nullable=False)
 
     section: Mapped["Section"] = relationship("Section", back_populates="train_slots")
 
@@ -135,6 +141,7 @@ class BlockWindow(Base):
     end_min: Mapped[int] = mapped_column(Integer, nullable=False)
     duration_min: Mapped[int] = mapped_column(Integer, nullable=False)
     is_night_window: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    direction: Mapped[str] = mapped_column(String(8), default="UP", nullable=False)
 
     section: Mapped["Section"] = relationship("Section", back_populates="block_windows")
 
@@ -175,6 +182,7 @@ class PlannedBlock(Base):
     end_min: Mapped[int] = mapped_column(Integer, nullable=False)
     task_ids: Mapped[Any] = mapped_column(JSON, nullable=False)  # List[str]
     departments: Mapped[Any] = mapped_column(JSON, nullable=False)  # List[str]
+    direction: Mapped[str] = mapped_column(String(8), default="UP", nullable=False)
 
     plan: Mapped["Plan"] = relationship("Plan", back_populates="planned_blocks")
 

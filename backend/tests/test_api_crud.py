@@ -163,3 +163,50 @@ def test_trains_windows_and_resources_api(client: TestClient) -> None:
     assert len(resources) == 3
     depts = {r["department"] for r in resources}
     assert depts == {"ENGINEERING", "TRACTION", "SNT"}
+
+
+def test_root_config_defaults_and_auto_task_id(client: TestClient) -> None:
+    """Verify GET /, GET /api/config/defaults, auto sequential TASK-NNN IDs, and horizon_days."""
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    root_data = root_res.json()
+    assert root_data["health_url"] == "/health"
+    assert root_data["docs_url"] == "/docs"
+
+    cfg_res = client.get("/api/config/defaults")
+    assert cfg_res.status_code == 200
+    assert cfg_res.json()["priority_weights"] == {
+        "criticality": 0.35,
+        "defect_severity": 0.30,
+        "overdue_ratio": 0.20,
+        "traffic_impact": 0.15,
+    }
+
+    seed_res = client.post("/api/seed", json={"seed": 42, "reset": True, "horizon_days": 14})
+    assert seed_res.status_code == 200
+    assert seed_res.json()["records"]["tasks"] == 50
+
+    # Create two tasks omitting id and last_done_date
+    base_payload = {
+        "department": "TRACTION",
+        "section_id": "SEC-01",
+        "title": "OHE Insulator Wash",
+        "asset_type": "Insulator",
+        "duration_min": 120,
+        "earliest_start": 0,
+        "deadline": 1440,
+        "criticality": 4,
+        "defect_severity": 3,
+        "due_date": "2026-11-15",
+        "traffic_impact": 0.4,
+        "crew_needed": 2,
+        "requires_power_off": True,
+        "requires_track_block": False,
+    }
+    r1 = client.post("/api/tasks", json=base_payload)
+    r2 = client.post("/api/tasks", json=base_payload)
+    assert r1.status_code == 201
+    assert r2.status_code == 201
+    assert r1.json()["id"] == "TASK-051"
+    assert r2.json()["id"] == "TASK-052"
+    assert r1.json()["last_done_date"] == "2026-10-01"
