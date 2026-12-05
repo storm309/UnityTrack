@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * API Root
+         * @description Return service metadata and navigation endpoints.
+         */
+        get: operations["read_root__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -16,6 +36,26 @@ export interface paths {
          * @description Return the health status of UnityTrack API service and database connectivity.
          */
         get: operations["get_health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Canonical optimizer and priority weight defaults
+         * @description Expose canonical priority weights and solver defaults as single source of truth.
+         */
+        get: operations["get_config_defaults_api_config_defaults_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -508,6 +548,12 @@ export interface components {
              * @description True if window occurs during night traffic lull
              */
             is_night_window: boolean;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             */
+            direction: string;
         };
         /**
          * BundleCandidateSchema
@@ -843,6 +889,24 @@ export interface components {
              */
             requires_track_block: boolean;
             /**
+             * Requires Snt Disconnection
+             * @description Whether S&T gear disconnection memo is satisfied
+             * @default false
+             */
+            requires_snt_disconnection: boolean;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             * @enum {string}
+             */
+            direction: "UP" | "DOWN";
+            /**
+             * Km Post
+             * @description Kilometer post location along section
+             */
+            km_post?: number | null;
+            /**
              * Criticality
              * @description Criticality rating (default 5 for emergencies)
              * @default 5
@@ -1063,6 +1127,13 @@ export interface components {
              * @default false
              */
             allow_adjacent_sections: boolean;
+            /**
+             * Horizon Days
+             * @description Planning horizon in days (7, 14, or 30)
+             * @default 7
+             * @enum {integer}
+             */
+            horizon_days: 7 | 14 | 30;
         };
         /**
          * PlanListResponse
@@ -1202,6 +1273,12 @@ export interface components {
             requires_power_off: boolean;
             /** Requires Track Block */
             requires_track_block: boolean;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             */
+            direction: string;
             /** Tasks */
             tasks: components["schemas"]["PlannedTaskResponse"][];
         };
@@ -1767,6 +1844,13 @@ export interface components {
              * @default true
              */
             reset: boolean;
+            /**
+             * Horizon Days
+             * @description Planning horizon in days (7, 14, or 30)
+             * @default 7
+             * @enum {integer}
+             */
+            horizon_days: 7 | 14 | 30;
         };
         /** SeedResponse */
         SeedResponse: {
@@ -1832,6 +1916,7 @@ export interface components {
             /**
              * Last Done Date
              * @description ISO date string of last maintenance
+             * @default 2026-10-01
              */
             last_done_date: string;
             /**
@@ -1861,6 +1946,24 @@ export interface components {
              * @default true
              */
             requires_track_block: boolean;
+            /**
+             * Requires Snt Disconnection
+             * @description Whether S&T gear disconnection memo (Form S&T-T/351) is satisfied
+             * @default false
+             */
+            requires_snt_disconnection: boolean;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             * @enum {string}
+             */
+            direction: "UP" | "DOWN";
+            /**
+             * Km Post
+             * @description Kilometer post location along the section
+             */
+            km_post?: number | null;
             /**
              * Status
              * @description Task status (PENDING, SCHEDULED, COMPLETED, CANCELLED)
@@ -1923,6 +2026,7 @@ export interface components {
             /**
              * Last Done Date
              * @description ISO date string of last maintenance
+             * @default 2026-10-01
              */
             last_done_date: string;
             /**
@@ -1952,6 +2056,24 @@ export interface components {
              * @default true
              */
             requires_track_block: boolean;
+            /**
+             * Requires Snt Disconnection
+             * @description Whether S&T gear disconnection memo (Form S&T-T/351) is satisfied
+             * @default false
+             */
+            requires_snt_disconnection: boolean;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             * @enum {string}
+             */
+            direction: "UP" | "DOWN";
+            /**
+             * Km Post
+             * @description Kilometer post location along the section
+             */
+            km_post?: number | null;
             /**
              * Status
              * @description Task status (PENDING, SCHEDULED, COMPLETED, CANCELLED)
@@ -2014,6 +2136,12 @@ export interface components {
             requires_power_off?: boolean | null;
             /** Requires Track Block */
             requires_track_block?: boolean | null;
+            /** Requires Snt Disconnection */
+            requires_snt_disconnection?: boolean | null;
+            /** Direction */
+            direction?: ("UP" | "DOWN") | null;
+            /** Km Post */
+            km_post?: number | null;
             /** Status */
             status?: string | null;
         };
@@ -2053,6 +2181,13 @@ export interface components {
              * @default 1
              */
             priority: number;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             * @enum {string}
+             */
+            direction: "UP" | "DOWN";
         };
         /** TrainSlotResponse */
         TrainSlotResponse: {
@@ -2091,6 +2226,12 @@ export interface components {
              * @description Train priority (1 highest to 5 lowest)
              */
             priority: number;
+            /**
+             * Direction
+             * @description Track line direction: UP | DOWN
+             * @default UP
+             */
+            direction: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2128,6 +2269,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_root__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
     get_health_health_get: {
         parameters: {
             query?: never;
@@ -2144,6 +2307,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    get_config_defaults_api_config_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

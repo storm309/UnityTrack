@@ -1,19 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getPriorityRanking } from "@/lib/api-client";
+import { getConfigDefaults, getPriorityRanking } from "@/lib/api-client";
+import { DEPARTMENTS, getDepartmentShortLabel } from "@/lib/departments";
 import { PageHeader } from "@/components/PageHeader";
 import { Sliders, RotateCcw } from "lucide-react";
 
+const FALLBACK_WEIGHTS = {
+  criticality: 0.35,
+  defect_severity: 0.30,
+  overdue_ratio: 0.20,
+  traffic_impact: 0.15,
+};
+
 export default function PriorityPage() {
-  const [wCrit, setWCrit] = useState<number>(0.35);
-  const [wSev, setWSev] = useState<number>(0.25);
-  const [wDue, setWDue] = useState<number>(0.25);
-  const [wTraf, setWTraf] = useState<number>(0.15);
+  const [wCrit, setWCrit] = useState<number>(FALLBACK_WEIGHTS.criticality);
+  const [wSev, setWSev] = useState<number>(FALLBACK_WEIGHTS.defect_severity);
+  const [wDue, setWDue] = useState<number>(FALLBACK_WEIGHTS.overdue_ratio);
+  const [wTraf, setWTraf] = useState<number>(FALLBACK_WEIGHTS.traffic_impact);
 
   const [selectedDept, setSelectedDept] = useState<string>("");
   const [selectedBand, setSelectedBand] = useState<string>("");
+
+  const { data: configDefaults } = useQuery({
+    queryKey: ["config-defaults"],
+    queryFn: getConfigDefaults,
+    staleTime: Infinity,
+  });
+
+  useEffect(() => {
+    if (configDefaults?.priority_weights) {
+      setWCrit(configDefaults.priority_weights.criticality);
+      setWSev(configDefaults.priority_weights.defect_severity);
+      setWDue(configDefaults.priority_weights.overdue_ratio);
+      setWTraf(configDefaults.priority_weights.traffic_impact);
+    }
+  }, [configDefaults]);
 
   const weightSum = Number((wCrit + wSev + wDue + wTraf).toFixed(3));
   const isWeightsValid = Math.abs(weightSum - 1.0) < 0.001;
@@ -58,35 +81,36 @@ export default function PriorityPage() {
   };
 
   const handleResetDefaults = () => {
-    setWCrit(0.35);
-    setWSev(0.25);
-    setWDue(0.25);
-    setWTraf(0.15);
+    const defaults = configDefaults?.priority_weights ?? FALLBACK_WEIGHTS;
+    setWCrit(defaults.criticality);
+    setWSev(defaults.defect_severity);
+    setWDue(defaults.overdue_ratio);
+    setWTraf(defaults.traffic_impact);
   };
 
   const getBandBadge = (band: string) => {
     switch (band) {
       case "CRITICAL":
         return (
-          <span className="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 border border-rose-400/35">
+          <span className="rounded-full bg-[#FEF2F2] px-2.5 py-0.5 text-[10px] font-bold text-[#B91C1C] border border-[#FECACA]">
             CRITICAL (80-100)
           </span>
         );
       case "HIGH":
         return (
-          <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-400/35">
+          <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[10px] font-bold text-[#C2410C] border border-[#FED7AA]">
             HIGH (60-79)
           </span>
         );
       case "MEDIUM":
         return (
-          <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[10px] font-bold text-blue-300 border border-blue-400/35">
+          <span className="rounded-full bg-[#FFEDD5] px-2.5 py-0.5 text-[10px] font-bold text-[#C2410C] border border-[#FDBA74]">
             MEDIUM (40-59)
           </span>
         );
       case "LOW":
         return (
-          <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold text-slate-300 border border-white/[0.1]">
+          <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857] border border-[#A7F3D0]">
             LOW (&lt;40)
           </span>
         );
@@ -96,7 +120,7 @@ export default function PriorityPage() {
   };
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
       <PageHeader
         title="Multi-Criteria Priority Scoring"
         badge="Section 2"
@@ -104,28 +128,30 @@ export default function PriorityPage() {
         actions={
           <button
             onClick={handleResetDefaults}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/[0.1] backdrop-blur-md transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#1C1917] hover:border-[#FED7AA] hover:bg-[#FFF7ED] transition"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-purple-300" />
+            <RotateCcw className="h-3.5 w-3.5 text-[#F97316]" />
             <span>Reset IR Defaults</span>
           </button>
         }
       />
 
       {/* Interactive Weights Workbench */}
-      <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+      <div className="warm-panel rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E5E4] pb-3">
           <div className="flex items-center space-x-2">
-            <Sliders className="h-4 w-4 text-purple-400" />
-            <h2 className="text-sm font-semibold text-white">
+            <Sliders className="h-4 w-4 text-[#F97316]" />
+            <h2 className="text-sm font-semibold text-[#1C1917]">
               Interactive Objective Weights Tuning
             </h2>
           </div>
           <div className="flex items-center space-x-2 text-xs">
-            <span className="text-slate-400">Sum of Weights:</span>
+            <span className="text-[#57534E]">Sum of Weights:</span>
             <span
-              className={`font-mono font-bold ${
-                isWeightsValid ? "text-emerald-300" : "text-rose-400"
+              className={`font-mono font-bold px-2.5 py-0.5 rounded-full ${
+                isWeightsValid
+                  ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]"
+                  : "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
               }`}
             >
               {weightSum.toFixed(2)} / 1.00
@@ -133,122 +159,114 @@ export default function PriorityPage() {
             {!isWeightsValid && (
               <button
                 onClick={handleNormalize}
-                className="rounded-lg bg-rose-500/20 border border-rose-400/30 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+                className="rounded-xl bg-[#EA580C] hover:bg-[#C2410C] px-2.5 py-1 text-[11px] font-semibold text-white transition"
               >
-                Auto-Normalize
+                Auto-Normalize to 1.0
               </button>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-          <div className="glass-card rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-200">Track Criticality</span>
-              <span className="font-mono text-purple-300 font-bold">
-                {(wCrit * 100).toFixed(0)}%
-              </span>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5 text-xs">
+          <div className="space-y-1.5">
+            <div className="flex justify-between font-medium">
+              <span className="text-[#C2410C]">Asset Criticality</span>
+              <span className="font-mono text-[#1C1917]">{Math.round(wCrit * 100)}%</span>
             </div>
             <input
               type="range"
-              min={0.05}
-              max={0.7}
-              step={0.05}
+              min="0"
+              max="1"
+              step="0.05"
               value={wCrit}
               onChange={(e) => setWCrit(Number(e.target.value))}
-              className="w-full accent-purple-400 cursor-pointer"
+              className="w-full accent-[#EF4444]"
             />
-            <p className="text-[11px] text-slate-400">Asset speed, route density rating</p>
+            <p className="text-[11px] text-[#57534E]">Safety risk of asset failure</p>
           </div>
 
-          <div className="glass-card rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-200">Defect Severity</span>
-              <span className="font-mono text-amber-300 font-bold">
-                {(wSev * 100).toFixed(0)}%
-              </span>
+          <div className="space-y-1.5">
+            <div className="flex justify-between font-medium">
+              <span className="text-[#C2410C]">Defect Severity</span>
+              <span className="font-mono text-[#1C1917]">{Math.round(wSev * 100)}%</span>
             </div>
             <input
               type="range"
-              min={0.05}
-              max={0.7}
-              step={0.05}
+              min="0"
+              max="1"
+              step="0.05"
               value={wSev}
               onChange={(e) => setWSev(Number(e.target.value))}
-              className="w-full accent-amber-400 cursor-pointer"
+              className="w-full accent-[#F97316]"
             />
-            <p className="text-[11px] text-slate-400">Ultrasonic cracks, OHE sag severity</p>
+            <p className="text-[11px] text-[#57534E]">USFD / OHE inspection grade</p>
           </div>
 
-          <div className="glass-card rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-200">Overdue Ratio</span>
-              <span className="font-mono text-rose-300 font-bold">
-                {(wDue * 100).toFixed(0)}%
-              </span>
+          <div className="space-y-1.5">
+            <div className="flex justify-between font-medium">
+              <span className="text-[#047857]">Overdue Ratio</span>
+              <span className="font-mono text-[#1C1917]">{Math.round(wDue * 100)}%</span>
             </div>
             <input
               type="range"
-              min={0.05}
-              max={0.7}
-              step={0.05}
+              min="0"
+              max="1"
+              step="0.05"
               value={wDue}
               onChange={(e) => setWDue(Number(e.target.value))}
-              className="w-full accent-rose-400 cursor-pointer"
+              className="w-full accent-[#10B981]"
             />
-            <p className="text-[11px] text-slate-400">Time elapsed past target schedule</p>
+            <p className="text-[11px] text-[#57534E]">Schedule slippage beyond due date</p>
           </div>
 
-          <div className="glass-card rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-200">Traffic Impact</span>
-              <span className="font-mono text-cyan-300 font-bold">
-                {(wTraf * 100).toFixed(0)}%
-              </span>
+          <div className="space-y-1.5">
+            <div className="flex justify-between font-medium">
+              <span className="text-[#047857]">Traffic Impact</span>
+              <span className="font-mono text-[#1C1917]">{Math.round(wTraf * 100)}%</span>
             </div>
             <input
               type="range"
-              min={0.05}
-              max={0.7}
-              step={0.05}
+              min="0"
+              max="1"
+              step="0.05"
               value={wTraf}
               onChange={(e) => setWTraf(Number(e.target.value))}
-              className="w-full accent-cyan-400 cursor-pointer"
+              className="w-full accent-[#059669]"
             />
-            <p className="text-[11px] text-slate-400">Passenger &amp; freight delay risk</p>
+            <p className="text-[11px] text-[#57534E]">Corridor train throughput sensitivity</p>
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="warm-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-slate-400 font-medium mr-1">Department:</span>
-          {["", "ENGINEERING", "TRD", "SNT"].map((dept) => (
+          <span className="text-[#57534E] font-medium mr-1">Department:</span>
+          {(["", ...DEPARTMENTS] as const).map((dept) => (
             <button
               key={dept}
               onClick={() => setSelectedDept(dept)}
               className={`rounded-xl px-3 py-1.5 transition ${
                 selectedDept === dept
-                  ? "bg-purple-500/25 text-purple-200 border border-purple-400/35 font-semibold"
-                  : "bg-white/[0.04] text-slate-400 hover:text-white border border-white/[0.08]"
+                  ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] font-semibold"
+                  : "bg-[#FFFBF5] text-[#57534E] hover:text-[#1C1917] border border-[#E7E5E4]"
               }`}
             >
-              {dept === "" ? "All" : dept}
+              {dept === "" ? "All" : getDepartmentShortLabel(dept)}
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-slate-400 font-medium mr-1">Priority Band:</span>
+          <span className="text-[#57534E] font-medium mr-1">Priority Band:</span>
           {["", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((band) => (
             <button
               key={band}
               onClick={() => setSelectedBand(band)}
               className={`rounded-xl px-3 py-1.5 transition ${
                 selectedBand === band
-                  ? "bg-purple-500/25 text-purple-200 border border-purple-400/35 font-semibold"
-                  : "bg-white/[0.04] text-slate-400 hover:text-white border border-white/[0.08]"
+                  ? "bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] font-semibold"
+                  : "bg-[#FFFBF5] text-[#57534E] hover:text-[#1C1917] border border-[#E7E5E4]"
               }`}
             >
               {band === "" ? "All" : band}
@@ -258,9 +276,9 @@ export default function PriorityPage() {
       </div>
 
       {/* Ranked Tasks Table */}
-      <div className="glass-panel rounded-2xl overflow-x-auto">
+      <div className="warm-panel rounded-2xl overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
+          <thead className="border-b border-[#E7E5E4] bg-[#FFFBF5] text-[#44403C]">
             <tr>
               <th className="px-4 py-3.5 font-semibold">Rank</th>
               <th className="px-4 py-3.5 font-semibold">Task ID &amp; Description</th>
@@ -273,70 +291,73 @@ export default function PriorityPage() {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06] font-mono">
+          <tbody className="divide-y divide-[#E7E5E4] font-mono">
             {isLoading || isFetching ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-[#57534E]">
                   Calculating real-time priority scores...
                 </td>
               </tr>
             ) : rankingData?.tasks && rankingData.tasks.length > 0 ? (
               rankingData.tasks.map((item, idx) => (
-                <tr key={item.task_id} className="hover:bg-white/[0.04] transition">
-                  <td className="px-4 py-3 font-bold text-slate-400">#{idx + 1}</td>
+                <tr key={item.task_id} className="hover:bg-[#FFF7ED]/50 transition">
+                  <td className="px-4 py-3 font-bold text-[#57534E]">#{idx + 1}</td>
                   <td className="px-4 py-3">
-                    <div className="font-bold text-cyan-300">{item.task_id}</div>
-                    <div className="font-sans text-xs text-slate-100 truncate max-w-sm" title={item.title}>
+                    <div className="font-bold text-[#047857]">{item.task_id}</div>
+                    <div
+                      className="font-sans text-xs text-[#1C1917] truncate max-w-sm"
+                      title={item.title}
+                    >
                       {item.title}
                     </div>
                   </td>
                   <td className="px-4 py-3 font-sans">
                     {item.department === "ENGINEERING" && (
-                      <span className="text-amber-300 font-semibold">ENG</span>
+                      <span className="text-[#C2410C] font-semibold">ENG</span>
                     )}
-                    {(item.department === "TRD" || item.department === "TRACTION") && (
-                      <span className="text-sky-300 font-semibold">TRD</span>
+                    {item.department === "TRACTION" && (
+                      <span className="text-[#EA580C] font-semibold">TRD</span>
                     )}
                     {item.department === "SNT" && (
-                      <span className="text-emerald-300 font-semibold">SNT</span>
+                      <span className="text-[#047857] font-semibold">SNT</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-300">{item.section_id}</td>
+                  <td className="px-4 py-3 text-[#44403C]">{item.section_id}</td>
                   <td className="px-4 py-3">
-                    <span className="text-sm font-bold text-white">
+                    <span className="text-sm font-bold text-[#1C1917]">
                       {item.score.toFixed(1)}
                     </span>
                   </td>
                   <td className="px-4 py-3 font-sans">{getBandBadge(item.priority_band)}</td>
                   <td className="px-4 py-3">
                     <div className="space-y-1.5 font-sans text-[11px]">
-                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#F5F5F4]">
                         <div
                           style={{ width: `${item.contributions.criticality}%` }}
+                          className="bg-[#EF4444]"
                           title={`Criticality: ${item.contributions.criticality.toFixed(1)}`}
-                          className="bg-purple-400"
                         />
                         <div
                           style={{ width: `${item.contributions.defect_severity}%` }}
+                          className="bg-[#F97316]"
                           title={`Defect Severity: ${item.contributions.defect_severity.toFixed(1)}`}
-                          className="bg-amber-400"
                         />
                         <div
                           style={{ width: `${item.contributions.overdue_ratio}%` }}
+                          className="bg-[#10B981]"
                           title={`Overdue Ratio: ${item.contributions.overdue_ratio.toFixed(1)}`}
-                          className="bg-rose-400"
                         />
                         <div
                           style={{ width: `${item.contributions.traffic_impact}%` }}
+                          className="bg-[#059669]"
                           title={`Traffic Impact: ${item.contributions.traffic_impact.toFixed(1)}`}
-                          className="bg-cyan-400"
                         />
                       </div>
-                      <div className="flex justify-between text-[10px] text-slate-400">
-                        <span>Crit: {item.contributions.criticality.toFixed(0)}</span>
-                        <span>Sev: {item.contributions.defect_severity.toFixed(0)}</span>
-                        <span>Due: {item.contributions.overdue_ratio.toFixed(0)}</span>
-                        <span>Traf: {item.contributions.traffic_impact.toFixed(0)}</span>
+                      <div className="flex justify-between text-[10px] text-[#57534E] font-mono">
+                        <span>Crit: +{item.contributions.criticality.toFixed(1)}</span>
+                        <span>Sev: +{item.contributions.defect_severity.toFixed(1)}</span>
+                        <span>Due: +{item.contributions.overdue_ratio.toFixed(1)}</span>
+                        <span>Traf: +{item.contributions.traffic_impact.toFixed(1)}</span>
                       </div>
                     </div>
                   </td>
@@ -344,8 +365,8 @@ export default function PriorityPage() {
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                  No priority items found for current criteria.
+                <td colSpan={7} className="px-4 py-8 text-center text-[#57534E]">
+                  No tasks available for ranking. Adjust filters or seed database.
                 </td>
               </tr>
             )}

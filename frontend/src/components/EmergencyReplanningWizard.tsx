@@ -10,6 +10,12 @@ import {
   SectionResponse,
 } from "@/lib/api-client";
 import {
+  Department,
+  getDepartmentBadgeClasses,
+  getDepartmentShortLabel,
+} from "@/lib/departments";
+import { useToast } from "@/components/ToastProvider";
+import {
   AlertTriangle,
   Zap,
   Cpu,
@@ -29,7 +35,7 @@ import Link from "next/link";
 export interface IncidentPreset {
   id: string;
   name: string;
-  department: "ENGINEERING" | "TRD" | "SNT";
+  department: Department;
   assetType: string;
   defaultDurationMin: number;
   requiresPowerOff: boolean;
@@ -47,18 +53,20 @@ export const INCIDENT_PRESETS: IncidentPreset[] = [
     defaultDurationMin: 120,
     requiresPowerOff: false,
     requiresTrackBlock: true,
-    description: "Urgent rail defect detected. Requires emergency possession for rail cutting, fishplating & thermit welding.",
+    description:
+      "Urgent rail defect detected. Requires emergency possession for rail cutting, fishplating & thermit welding.",
     icon: Wrench,
   },
   {
     id: "ohe-breakdown",
     name: "OHE Catenary Wire Breakdown",
-    department: "TRD",
+    department: "TRACTION",
     assetType: "25kV Catenary / Droppers",
     defaultDurationMin: 180,
     requiresPowerOff: true,
     requiresTrackBlock: true,
-    description: "Overhead catenary wire parting or pantograph entanglement. Requires 25kV power cutoff and tower wagon possession.",
+    description:
+      "Overhead catenary wire parting or pantograph entanglement. Requires 25kV power cutoff and tower wagon possession.",
     icon: Zap,
   },
   {
@@ -69,7 +77,8 @@ export const INCIDENT_PRESETS: IncidentPreset[] = [
     defaultDurationMin: 90,
     requiresPowerOff: false,
     requiresTrackBlock: true,
-    description: "Point detection lost at turnout. Clamping, actuator replacement & electronic interlocking reset required.",
+    description:
+      "Point detection lost at turnout. Clamping, actuator replacement & electronic interlocking reset required.",
     icon: Cpu,
   },
   {
@@ -80,7 +89,8 @@ export const INCIDENT_PRESETS: IncidentPreset[] = [
     defaultDurationMin: 240,
     requiresPowerOff: true,
     requiresTrackBlock: true,
-    description: "Waterlogging over rail head. Ballast washout inspection, stone packing & safety clearance before speed resumption.",
+    description:
+      "Waterlogging over rail head. Ballast washout inspection, stone packing & safety clearance before speed resumption.",
     icon: ShieldAlert,
   },
 ];
@@ -100,9 +110,10 @@ export function EmergencyReplanningWizard({
   initialSectionId = "SEC-02",
   isEmbedded = false,
 }: EmergencyReplanningWizardProps) {
+  const { showToast } = useToast();
   const [selectedPresetId, setSelectedPresetId] = useState<string>("broken-rail");
   const [sectionId, setSectionId] = useState<string>(initialSectionId);
-  const [startMin, setStartMin] = useState<number>(180); // 03:00 default
+  const [startMin, setStartMin] = useState<number>(180);
   const [durationMin, setDurationMin] = useState<number>(120);
   const [closeSectionTrack, setCloseSectionTrack] = useState<boolean>(true);
   const [replannedResult, setReplannedResult] = useState<ScenarioDetailResponse | null>(null);
@@ -134,7 +145,19 @@ export function EmergencyReplanningWizard({
     mutationFn: (req: ScenarioRunRequest) => runScenario(req),
     onSuccess: (data) => {
       setReplannedResult(data);
+      showToast({
+        type: "success",
+        title: "Emergency replan validated",
+        message: `${data.metrics.delayed_tasks} tasks deferred (+${data.metrics.total_delay_minutes}m) in ${data.metrics.solve_time_seconds.toFixed(2)}s.`,
+      });
       if (onSuccess) onSuccess(data);
+    },
+    onError: (err: Error) => {
+      showToast({
+        type: "error",
+        title: "Emergency replanning failed",
+        message: err.message,
+      });
     },
   });
 
@@ -147,7 +170,7 @@ export function EmergencyReplanningWizard({
     const requestPayload: ScenarioRunRequest = {
       name: `Emergency Replan: ${currentPreset.name} on ${sectionId}`,
       description: `Rapid incident response replanning. Injected emergency task ${emergencyTaskId} (${durationMin}m) on ${sectionId}.`,
-      time_limit_seconds: 5.0, // Strict fast timeout for real-time operations
+      time_limit_seconds: 5.0,
       save_scenario: true,
       params: {
         add_tasks: [
@@ -159,10 +182,12 @@ export function EmergencyReplanningWizard({
             asset_type: currentPreset.assetType,
             duration_min: durationMin,
             earliest_start: startMin,
-            deadline: Math.min(10080, endMin + 180), // Tight statutory deadline
+            deadline: Math.min(10080, endMin + 180),
             crew_needed: 2,
             requires_power_off: currentPreset.requiresPowerOff,
             requires_track_block: currentPreset.requiresTrackBlock,
+            requires_snt_disconnection: currentPreset.department === "SNT",
+            direction: "UP",
             criticality: 5,
             defect_severity: 5,
             traffic_impact: 0.95,
@@ -182,7 +207,7 @@ export function EmergencyReplanningWizard({
         weight_overrides: {
           weight_num_blocks: 500.0,
           weight_disruption_minutes: 5.0,
-          weight_priority_lateness: 5.0, // High priority on avoiding emergency lateness
+          weight_priority_lateness: 5.0,
         },
       },
     };
@@ -195,18 +220,19 @@ export function EmergencyReplanningWizard({
   const content = (
     <div className="space-y-6">
       {/* Wizard Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+      <div className="flex items-center justify-between border-b border-[#E7E5E4] pb-4">
         <div className="space-y-1">
           <div className="flex items-center space-x-2.5">
-            <div className="rounded-lg bg-red-500/20 p-2 text-red-400">
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-2 text-[#DC2626]">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
+              <h2 className="text-base font-bold text-[#1C1917]">
                 Emergency Interactive Replanning Wizard
               </h2>
-              <p className="text-xs text-slate-400">
-                Section 8 Real-Time Operational Incident Response & Rapid CP-SAT Schedule Regeneration (&lt;5s)
+              <p className="text-xs text-[#57534E]">
+                Section 8 Real-Time Operational Incident Response &amp; Rapid CP-SAT Schedule
+                Regeneration (&lt;5s)
               </p>
             </div>
           </div>
@@ -215,7 +241,7 @@ export function EmergencyReplanningWizard({
         {onClose && !isEmbedded && (
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="rounded-lg p-2 text-[#57534E] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
             aria-label="Close emergency wizard"
           >
             <X className="h-5 w-5" />
@@ -225,10 +251,10 @@ export function EmergencyReplanningWizard({
 
       {/* Preset Incident Selector */}
       <div className="space-y-2">
-        <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-[#57534E]">
           Step 1: Select Operational Incident Preset
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {INCIDENT_PRESETS.map((preset) => {
             const Icon = preset.icon;
             const isSelected = selectedPresetId === preset.id;
@@ -237,35 +263,31 @@ export function EmergencyReplanningWizard({
                 key={preset.id}
                 type="button"
                 onClick={() => handleSelectPreset(preset)}
-                className={`p-3.5 rounded-xl border text-left transition flex items-start gap-3 ${
+                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
                   isSelected
-                    ? "border-red-500/60 bg-red-950/20 shadow-md ring-1 ring-red-500/40"
-                    : "border-slate-800 bg-slate-900/40 hover:bg-slate-900/80 hover:border-slate-700"
+                    ? "border-[#DC2626] bg-[#FEF2F2] shadow-xs ring-1 ring-[#EF4444]/30"
+                    : "border-[#E7E5E4] bg-white hover:border-[#FED7AA] hover:bg-[#FAF7F2]"
                 }`}
               >
                 <div
-                  className={`rounded-lg p-2 shrink-0 ${
-                    isSelected ? "bg-red-500/20 text-red-400" : "bg-slate-800 text-slate-400"
+                  className={`shrink-0 rounded-lg p-2 ${
+                    isSelected
+                      ? "bg-[#FEE2E2] text-[#B91C1C]"
+                      : "bg-[#FAF7F2] text-[#57534E]"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-xs text-white">{preset.name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[#1C1917]">{preset.name}</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
-                        preset.department === "ENGINEERING"
-                          ? "bg-amber-500/20 text-amber-300"
-                          : preset.department === "TRD"
-                          ? "bg-sky-500/20 text-sky-300"
-                          : "bg-emerald-500/20 text-emerald-300"
-                      }`}
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${getDepartmentBadgeClasses(preset.department)}`}
                     >
-                      {preset.department}
+                      {getDepartmentShortLabel(preset.department)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
+                  <p className="line-clamp-2 text-[11px] leading-snug text-[#57534E]">
                     {preset.description}
                   </p>
                 </div>
@@ -277,30 +299,28 @@ export function EmergencyReplanningWizard({
 
       {/* Configuration Form */}
       <form onSubmit={handleReplanSubmit} className="space-y-4">
-        <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">
-          Step 2: Incident Parameters & Location
+        <label className="block text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+          Step 2: Incident Parameters &amp; Location
         </label>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div>
-            <label className="block text-slate-400 mb-1 font-medium">Incident Location</label>
-            <div className="relative">
-              <select
-                value={sectionId}
-                onChange={(e) => setSectionId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-mono text-xs"
-              >
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.id} — {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <label className="mb-1 block font-medium text-[#57534E]">Incident Location</label>
+            <select
+              value={sectionId}
+              onChange={(e) => setSectionId(e.target.value)}
+              className="warm-input w-full rounded-lg p-2.5 font-mono text-xs"
+            >
+              {sections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.id} — {s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
-            <label className="block text-slate-400 mb-1 font-medium">
+            <label className="mb-1 block font-medium text-[#57534E]">
               Start Minute (Timeline Offset)
             </label>
             <input
@@ -310,16 +330,16 @@ export function EmergencyReplanningWizard({
               step={30}
               value={startMin}
               onChange={(e) => setStartMin(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-mono text-xs"
+              className="warm-input w-full rounded-lg p-2.5 font-mono text-xs"
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">
+            <span className="mt-1 block text-[10px] text-[#78716C]">
               Day {Math.floor(startMin / 1440) + 1} at {Math.floor((startMin % 1440) / 60)}:
               {(startMin % 60).toString().padStart(2, "0")}
             </span>
           </div>
 
           <div>
-            <label className="block text-slate-400 mb-1 font-medium">
+            <label className="mb-1 block font-medium text-[#57534E]">
               Possession Duration (Minutes)
             </label>
             <input
@@ -329,20 +349,20 @@ export function EmergencyReplanningWizard({
               step={15}
               value={durationMin}
               onChange={(e) => setDurationMin(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-slate-200 font-mono text-xs"
+              className="warm-input w-full rounded-lg p-2.5 font-mono text-xs"
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">
+            <span className="mt-1 block text-[10px] text-[#78716C]">
               Until minute {startMin + durationMin}
             </span>
           </div>
         </div>
 
         {/* Safety & Line Closure Settings */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+        <div className="space-y-3 rounded-xl border border-[#E7E5E4] bg-[#FAF7F2] p-4">
           <div className="flex items-center justify-between text-xs">
             <div className="space-y-0.5">
-              <span className="font-semibold text-slate-200">Enforce Track Possession Block</span>
-              <p className="text-[11px] text-slate-400">
+              <span className="font-semibold text-[#1C1917]">Enforce Track Possession Block</span>
+              <p className="text-[11px] text-[#57534E]">
                 Immediately freeze non-emergency train movements on {sectionId} during duration
               </p>
             </div>
@@ -350,29 +370,29 @@ export function EmergencyReplanningWizard({
               type="checkbox"
               checked={closeSectionTrack}
               onChange={(e) => setCloseSectionTrack(e.target.checked)}
-              className="rounded border-slate-700 text-red-600 focus:ring-0 h-4 w-4"
+              className="h-4 w-4 rounded border-[#D6D3D1] text-[#DC2626] focus:ring-[#EF4444]"
             />
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-mono pt-2 border-t border-slate-800/80 text-slate-400">
+          <div className="flex flex-wrap items-center gap-4 border-t border-[#E7E5E4] pt-2 font-mono text-xs text-[#57534E]">
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              History: Immutable & Pinned
+              <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
+              History: Immutable &amp; Pinned
             </span>
             <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-sky-400" />
+              <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
               Solver Timeout: 5.0 seconds
             </span>
           </div>
         </div>
 
         {/* Action Button */}
-        <div className="pt-2 flex justify-end gap-3">
+        <div className="flex justify-end gap-3 pt-2">
           {onClose && !isEmbedded && (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800 transition"
+              className="rounded-lg border border-[#E7E5E4] bg-white px-4 py-2 text-xs font-medium text-[#57534E] transition hover:bg-[#FAF7F2]"
             >
               Cancel
             </button>
@@ -381,7 +401,7 @@ export function EmergencyReplanningWizard({
           <button
             type="submit"
             disabled={replanMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-semibold text-white shadow-lg hover:bg-red-500 disabled:opacity-50 transition"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#DC2626] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B91C1C] disabled:opacity-50"
           >
             {replanMutation.isPending ? (
               <>
@@ -398,9 +418,9 @@ export function EmergencyReplanningWizard({
         </div>
       </form>
 
-      {/* Differential Comparison Results (Section 8 Delivery) */}
+      {/* Error */}
       {replanMutation.isError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-xs text-red-400 flex items-center gap-2">
+        <div className="flex items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs font-medium text-[#B91C1C]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
             {replanMutation.error instanceof Error
@@ -410,59 +430,62 @@ export function EmergencyReplanningWizard({
         </div>
       )}
 
+      {/* Differential Comparison Results */}
       {replannedResult && (
-        <div className="space-y-4 rounded-xl border border-emerald-500/40 bg-slate-950 p-5 shadow-2xl animate-in fade-in duration-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="animate-in fade-in space-y-4 rounded-xl border border-[#A7F3D0] bg-white p-5 shadow-md duration-200">
+          <div className="flex flex-col justify-between gap-2 border-b border-[#E7E5E4] pb-3 sm:flex-row sm:items-center">
             <div className="flex items-center space-x-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-              <h3 className="text-sm font-bold text-white">
-                Emergency Replanning Complete & Validated
+              <CheckCircle2 className="h-5 w-5 text-[#059669]" />
+              <h3 className="text-sm font-bold text-[#1C1917]">
+                Emergency Replanning Complete &amp; Validated
               </h3>
             </div>
-            <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-              <span className="rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-emerald-400 font-semibold">
+            <div className="flex items-center gap-2 font-mono text-xs text-[#57534E]">
+              <span className="rounded border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#047857]">
                 {replannedResult.metrics.status}
               </span>
-              <span>Solve time: {replannedResult.metrics.solve_time_seconds.toFixed(2)}s (&lt;5s target)</span>
+              <span>
+                Solve time: {replannedResult.metrics.solve_time_seconds.toFixed(2)}s (&lt;5s target)
+              </span>
             </div>
           </div>
 
           {/* Differential Impact Highlights */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Emergency Block</span>
-              <span className="text-emerald-400 font-bold text-sm">Allocated (100%)</span>
-              <span className="text-[10px] text-slate-500 block">
+          <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
+            <div className="rounded-lg border border-[#D1FAE5] bg-[#ECFDF5]/60 p-3">
+              <span className="block text-[10px] text-[#57534E]">Emergency Block</span>
+              <span className="text-sm font-bold text-[#047857]">Allocated (100%)</span>
+              <span className="block text-[10px] text-[#78716C]">
                 {durationMin}m on {sectionId}
               </span>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Tasks Rescheduled</span>
+            <div className="rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3">
+              <span className="block text-[10px] text-[#57534E]">Tasks Rescheduled</span>
               <span
-                className={`font-bold text-sm ${
-                  replannedResult.metrics.delayed_tasks > 0 ? "text-amber-400" : "text-emerald-400"
+                className={`text-sm font-bold ${
+                  replannedResult.metrics.delayed_tasks > 0 ? "text-[#C2410C]" : "text-[#047857]"
                 }`}
               >
                 {replannedResult.metrics.delayed_tasks} tasks deferred
               </span>
-              <span className="text-[10px] text-slate-500 block">
+              <span className="block text-[10px] text-[#78716C]">
                 Out of {replannedResult.metrics.total_tasks_count} total tasks
               </span>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Net Delay Added</span>
-              <span className="text-sky-400 font-bold text-sm">
+            <div className="rounded-lg border border-[#FED7AA] bg-[#FFF7ED]/60 p-3">
+              <span className="block text-[10px] text-[#57534E]">Net Delay Added</span>
+              <span className="text-sm font-bold text-[#C2410C]">
                 +{replannedResult.metrics.total_delay_minutes} min delay
               </span>
-              <span className="text-[10px] text-slate-500 block">Corridor impact</span>
+              <span className="block text-[10px] text-[#78716C]">Corridor impact</span>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Safety Violations</span>
-              <span className="text-emerald-400 font-bold text-sm">0 (100% Safe)</span>
-              <span className="text-[10px] text-slate-500 block">Timetable conflicts resolved</span>
+            <div className="rounded-lg border border-[#D1FAE5] bg-[#ECFDF5]/60 p-3">
+              <span className="block text-[10px] text-[#57534E]">Safety Violations</span>
+              <span className="text-sm font-bold text-[#047857]">0 (100% Safe)</span>
+              <span className="block text-[10px] text-[#78716C]">Timetable conflicts resolved</span>
             </div>
           </div>
 
@@ -470,30 +493,38 @@ export function EmergencyReplanningWizard({
           {replannedResult.metrics.delayed_task_details &&
           replannedResult.metrics.delayed_task_details.length > 0 ? (
             <div className="space-y-2 pt-2">
-              <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-amber-400" />
-                <span>Deferred Lower-Priority Tasks ({replannedResult.metrics.delayed_task_details.length})</span>
+              <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#44403C]">
+                <Layers className="h-3.5 w-3.5 text-[#EA580C]" />
+                <span>
+                  Deferred Lower-Priority Tasks (
+                  {replannedResult.metrics.delayed_task_details.length})
+                </span>
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                 {replannedResult.metrics.delayed_task_details.map((task) => (
                   <div
                     key={task.task_id}
-                    className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 flex items-start justify-between"
+                    className="flex items-start justify-between rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3"
                   >
                     <div className="space-y-0.5">
                       <div className="flex items-center space-x-2">
-                        <span className="font-mono text-emerald-400 font-bold text-[11px]">
+                        <span className="font-mono text-[11px] font-bold text-[#047857]">
                           {task.task_id}
                         </span>
-                        <span className="text-[10px] rounded bg-slate-800 px-1.5 py-0.2 font-mono text-slate-300">
-                          {task.department}
+                        <span
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${getDepartmentBadgeClasses(task.department)}`}
+                        >
+                          {getDepartmentShortLabel(task.department)}
                         </span>
                       </div>
-                      <p className="text-slate-200 text-xs truncate max-w-[200px]" title={task.title}>
+                      <p
+                        className="max-w-[200px] truncate text-xs font-medium text-[#1C1917]"
+                        title={task.title}
+                      >
                         {task.title}
                       </p>
                     </div>
-                    <span className="rounded bg-amber-500/15 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-mono text-amber-400 font-bold">
+                    <span className="rounded border border-[#FED7AA] bg-[#FFF7ED] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C2410C]">
                       +{task.delay_minutes}m delay
                     </span>
                   </div>
@@ -501,23 +532,24 @@ export function EmergencyReplanningWizard({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg bg-emerald-950/20 border border-emerald-500/30 p-3.5 text-xs text-emerald-300 flex items-center gap-2 font-mono">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 font-mono text-xs text-[#047857]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#059669]" />
               <span>
-                Zero task deferrals required! Emergency possession fit comfortably within timetable lull gaps.
+                Zero task deferrals required! Emergency possession fit comfortably within timetable
+                lull gaps.
               </span>
             </div>
           )}
 
           {/* Links to Plan / Scenarios */}
-          <div className="pt-2 flex items-center justify-between border-t border-slate-800">
-            <span className="text-[11px] text-slate-400 font-mono">
-              Scenario ID: <span className="text-white">{replannedResult.id}</span>
+          <div className="flex items-center justify-between border-t border-[#E7E5E4] pt-2">
+            <span className="font-mono text-[11px] text-[#57534E]">
+              Scenario ID: <span className="font-bold text-[#1C1917]">{replannedResult.id}</span>
             </span>
             <div className="flex items-center gap-2">
               <Link
                 href="/plans"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#ECFDF5] hover:text-[#047857]"
               >
                 <span>View All Plans</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -530,18 +562,12 @@ export function EmergencyReplanningWizard({
   );
 
   if (isEmbedded) {
-    return (
-      <div className="glass-panel rounded-2xl p-6">
-        {content}
-      </div>
-    );
+    return <div className="warm-panel rounded-2xl p-6">{content}</div>;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4 overflow-y-auto">
-      <div className="glass-modal w-full max-w-3xl rounded-2xl p-6 my-8">
-        {content}
-      </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/35 p-4 backdrop-blur-sm">
+      <div className="warm-modal my-8 w-full max-w-3xl rounded-2xl p-6">{content}</div>
     </div>
   );
 }

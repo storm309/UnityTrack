@@ -176,6 +176,7 @@ const mockTrains = [
     start_min: 360,
     end_min: 385,
     priority: 1,
+    direction: "UP",
   },
 ];
 

@@ -6,6 +6,19 @@ import * as apiClient from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", () => ({
   getPriorityRanking: vi.fn(),
+  getConfigDefaults: vi.fn().mockResolvedValue({
+    priority_weights: {
+      criticality: 0.35,
+      defect_severity: 0.30,
+      overdue_ratio: 0.20,
+      traffic_impact: 0.15,
+    },
+    horizon_days_options: [7, 14, 30],
+    default_horizon_days: 7,
+    coordination_dilation_factor: 1.15,
+    max_spatial_proximity_km: 5.0,
+    max_deadline_alignment_hours: 48,
+  }),
 }));
 
 describe("PriorityPage Component", () => {

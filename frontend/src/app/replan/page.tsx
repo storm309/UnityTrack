@@ -5,7 +5,7 @@ import { EmergencyReplanningWizard } from "@/components/EmergencyReplanningWizar
 
 export default function ReplanPage() {
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
       <PageHeader
         title="Emergency Incident Replanning Wizard"
         badge="Section 8"

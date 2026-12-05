@@ -13,6 +13,9 @@ import {
   ScenarioComparisonResponse,
   ScenarioSummaryResponse,
 } from "@/lib/api-client";
+import { DEPARTMENTS, getDepartmentShortLabel } from "@/lib/departments";
+import { useToast } from "@/components/ToastProvider";
+import { EmptyDbPrompt } from "@/components/EmptyDbPrompt";
 import { PageHeader } from "@/components/PageHeader";
 import {
   GitBranch,
@@ -27,6 +30,7 @@ import {
 
 export default function ScenariosPage() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [isRunModalOpen, setIsRunModalOpen] = useState(false);
   const [selectedScenarioIds, setSelectedScenarioIds] = useState<string[]>([]);
   const [comparisonResult, setComparisonResult] = useState<ScenarioComparisonResponse | null>(null);
@@ -64,14 +68,38 @@ export default function ScenariosPage() {
       queryClient.invalidateQueries({ queryKey: ["scenarios"] });
       setIsRunModalOpen(false);
       setSelectedScenarioIds((prev) => [...prev, newScen.id]);
+      showToast({
+        type: "success",
+        title: `Scenario ${newScen.id} simulated`,
+        message: `${newScen.name} saved to the comparison catalog.`,
+      });
+    },
+    onError: (err: Error) => {
+      showToast({
+        type: "error",
+        title: "Scenario simulation failed",
+        message: err.message,
+      });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteScenario(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: ["scenarios"] });
+      setSelectedScenarioIds((prev) => prev.filter((item) => item !== id));
       setComparisonResult(null);
+      showToast({
+        type: "info",
+        title: `Deleted scenario ${id}`,
+      });
+    },
+    onError: (err: Error) => {
+      showToast({
+        type: "error",
+        title: "Could not delete scenario",
+        message: err.message,
+      });
     },
   });
 
@@ -80,9 +108,21 @@ export default function ScenariosPage() {
     onSuccess: (data) => {
       setComparisonResult(data);
       setCompareError(null);
+      showToast({
+        type: "success",
+        title: "Scenario comparison complete",
+        message: data.best_scenario_name
+          ? `Recommended: ${data.best_scenario_name}`
+          : `${data.scenarios_evaluated} scenarios evaluated.`,
+      });
     },
     onError: (err: Error) => {
       setCompareError(err.message);
+      showToast({
+        type: "error",
+        title: "Scenario comparison failed",
+        message: err.message,
+      });
     },
   });
 
@@ -100,7 +140,7 @@ export default function ScenariosPage() {
       params: {
         capacity_overrides: {
           ENGINEERING: engCap,
-          TRD: trdCap,
+          TRACTION: trdCap,
           SNT: sntCap,
         },
         restrict_sections: hasRestriction
@@ -129,7 +169,9 @@ export default function ScenariosPage() {
                 traffic_impact: 0.9,
                 crew_needed: 3,
                 requires_track_block: true,
-                requires_power_off: emergencyDept === "TRD",
+                requires_power_off: emergencyDept === "TRACTION",
+                requires_snt_disconnection: emergencyDept === "SNT",
+                direction: "UP",
               },
             ]
           : undefined,
@@ -160,7 +202,7 @@ export default function ScenariosPage() {
   };
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <PageHeader
         title="What-If Scenario Simulator"
         badge="Section 5"
@@ -169,7 +211,7 @@ export default function ScenariosPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setIsRunModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(8,145,178,0.35)] hover:from-cyan-500 hover:to-blue-500 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C2410C]"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Simulate New Scenario</span>
@@ -177,7 +219,7 @@ export default function ScenariosPage() {
             <button
               onClick={handleCompareClick}
               disabled={selectedScenarioIds.length === 0 || compareMutation.isPending}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-4 py-2 text-xs font-semibold text-purple-200 hover:bg-purple-500/30 disabled:opacity-50 backdrop-blur-md transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2 text-xs font-semibold text-[#047857] transition hover:bg-[#D1FAE5] disabled:opacity-50"
             >
               <Scale className="h-3.5 w-3.5" />
               <span>Compare Selected ({selectedScenarioIds.length})</span>
@@ -186,8 +228,18 @@ export default function ScenariosPage() {
         }
       />
 
+      {!scenariosLoading &&
+        sections !== undefined &&
+        sections.length === 0 &&
+        scenarios?.length === 0 && (
+          <EmptyDbPrompt
+            title="Corridor Network Not Seeded Yet"
+            description="Seed CORR-01 first before simulating labor bottlenecks, weather restrictions, or emergency defect injections."
+          />
+        )}
+
       {/* Preset Simulation Shortcuts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <button
           onClick={() => {
             setScenarioName("Severe Crew Bottleneck (ENG=1, TRD=1)");
@@ -199,13 +251,13 @@ export default function ScenariosPage() {
             setHasEmergency(false);
             setIsRunModalOpen(true);
           }}
-          className="glass-card rounded-2xl p-4 text-left"
+          className="warm-card rounded-2xl p-4 text-left hover:border-[#FED7AA]"
         >
-          <div className="flex items-center gap-2 text-cyan-300 font-semibold text-xs">
-            <Users className="h-4 w-4" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#C2410C]">
+            <Users className="h-4 w-4 text-[#EA580C]" />
             <span>Severe Crew Bottleneck</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
+          <p className="mt-1.5 text-[11px] leading-tight text-[#57534E]">
             Force maximum 1 gang each for Track &amp; TRD works
           </p>
         </button>
@@ -224,13 +276,13 @@ export default function ScenariosPage() {
             setHasEmergency(false);
             setIsRunModalOpen(true);
           }}
-          className="glass-card rounded-2xl p-4 text-left"
+          className="warm-card rounded-2xl p-4 text-left hover:border-[#A7F3D0]"
         >
-          <div className="flex items-center gap-2 text-blue-300 font-semibold text-xs">
-            <CloudRain className="h-4 w-4" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#047857]">
+            <CloudRain className="h-4 w-4 text-[#10B981]" />
             <span>Section Closure (SEC-02)</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
+          <p className="mt-1.5 text-[11px] leading-tight text-[#57534E]">
             12-hour block closure due to weather flood alerts
           </p>
         </button>
@@ -249,13 +301,13 @@ export default function ScenariosPage() {
             setEmergencySection("SEC-01");
             setIsRunModalOpen(true);
           }}
-          className="glass-card rounded-2xl p-4 text-left"
+          className="warm-card rounded-2xl p-4 text-left hover:border-[#FECACA]"
         >
-          <div className="flex items-center gap-2 text-rose-300 font-semibold text-xs">
-            <AlertTriangle className="h-4 w-4" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#B91C1C]">
+            <AlertTriangle className="h-4 w-4 text-[#DC2626]" />
             <span>Emergency Defect Injection</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-400 leading-tight">
+          <p className="mt-1.5 text-[11px] leading-tight text-[#57534E]">
             Inject emergency task with Criticality 5 into active timetable
           </p>
         </button>
@@ -263,16 +315,17 @@ export default function ScenariosPage() {
 
       {/* Multi-Scenario Side-by-Side Comparison Matrix */}
       {comparisonResult && (
-        <div className="glass-panel rounded-2xl border-purple-400/30 p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+        <div className="warm-panel space-y-4 rounded-2xl border border-[#A7F3D0] p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-3 border-b border-[#E7E5E4] pb-3.5 sm:flex-row sm:items-center">
             <div className="flex items-center space-x-2">
-              <Scale className="h-4 w-4 text-purple-300" />
-              <h2 className="text-sm font-semibold text-white">
-                Multi-Scenario Comparative Decision Matrix ({comparisonResult.scenarios_evaluated} Evaluated)
+              <Scale className="h-4 w-4 text-[#059669]" />
+              <h2 className="text-sm font-semibold text-[#1C1917]">
+                Multi-Scenario Comparative Decision Matrix ({comparisonResult.scenarios_evaluated}{" "}
+                Evaluated)
               </h2>
             </div>
             {comparisonResult.best_scenario_name && (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#047857]">
                 <Award className="h-4 w-4" />
                 <span>Recommended: {comparisonResult.best_scenario_name}</span>
               </div>
@@ -280,17 +333,17 @@ export default function ScenariosPage() {
           </div>
 
           {comparisonResult.best_scenario_reason && (
-            <p className="text-xs text-purple-100 leading-relaxed bg-purple-500/10 p-3.5 rounded-xl border border-purple-400/20">
-              <span className="font-semibold text-white">Decision Justification: </span>
+            <p className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5]/60 p-3.5 text-xs leading-relaxed text-[#44403C]">
+              <span className="font-semibold text-[#065F46]">Decision Justification: </span>
               {comparisonResult.best_scenario_reason}
             </p>
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono">
-              <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-[#E7E5E4] bg-[#FAF7F2] text-[#57534E]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold font-sans">Scenario Candidate</th>
+                  <th className="px-4 py-3 font-sans font-semibold">Scenario Candidate</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Total Blocks</th>
                   <th className="px-4 py-3 font-semibold">Disruption (min)</th>
@@ -300,39 +353,45 @@ export default function ScenariosPage() {
                   <th className="px-4 py-3 font-semibold">Solve Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[#E7E5E4]">
                 {comparisonResult.comparison_table.map((row) => {
                   const isBest = row.name === comparisonResult.best_scenario_name;
                   return (
                     <tr
                       key={row.name}
-                      className={isBest ? "bg-emerald-500/10 font-bold" : "hover:bg-white/[0.04]"}
+                      className={isBest ? "bg-[#ECFDF5]/70 font-bold" : "hover:bg-[#FAF7F2]"}
                     >
-                      <td className="px-4 py-3 font-sans text-slate-100 flex items-center gap-2">
-                        {isBest && <Award className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                      <td className="flex items-center gap-2 px-4 py-3 font-sans text-[#1C1917]">
+                        {isBest && <Award className="h-3.5 w-3.5 shrink-0 text-[#059669]" />}
                         <span>{row.name}</span>
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] ${
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             row.status === "OPTIMAL"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-amber-500/20 text-amber-300"
+                              ? "border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                              : "border border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]"
                           }`}
                         >
                           {row.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-white">{row.total_blocks}</td>
-                      <td className="px-4 py-3 text-cyan-300">{row.total_disruption_minutes}m</td>
-                      <td className="px-4 py-3 text-indigo-300">{row.cross_departmental_blocks}</td>
+                      <td className="px-4 py-3 text-[#1C1917]">{row.total_blocks}</td>
+                      <td className="px-4 py-3 font-semibold text-[#C2410C]">
+                        {row.total_disruption_minutes}m
+                      </td>
+                      <td className="px-4 py-3 text-[#047857]">
+                        {row.cross_departmental_blocks}
+                      </td>
                       <td className="px-4 py-3">
-                        <span className={row.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-300"}>
+                        <span className={row.delayed_tasks > 0 ? "text-[#B91C1C]" : "text-[#047857]"}>
                           {row.delayed_tasks}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-300">{row.total_delay_minutes}m</td>
-                      <td className="px-4 py-3 text-slate-400">{row.solve_time_seconds.toFixed(2)}s</td>
+                      <td className="px-4 py-3 text-[#44403C]">{row.total_delay_minutes}m</td>
+                      <td className="px-4 py-3 text-[#57534E]">
+                        {row.solve_time_seconds.toFixed(2)}s
+                      </td>
                     </tr>
                   );
                 })}
@@ -343,7 +402,7 @@ export default function ScenariosPage() {
       )}
 
       {compareError && (
-        <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 p-3 text-xs text-rose-200">
+        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#B91C1C]">
           {compareError}
         </div>
       )}
@@ -351,15 +410,15 @@ export default function ScenariosPage() {
       {/* Scenario Catalog List */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white">Simulated Scenario Catalog</h2>
-          <span className="text-xs text-slate-400 font-mono">
+          <h2 className="text-sm font-semibold text-[#1C1917]">Simulated Scenario Catalog</h2>
+          <span className="font-mono text-xs text-[#57534E]">
             {scenarios?.length ?? 0} scenarios saved
           </span>
         </div>
 
-        <div className="glass-panel rounded-2xl overflow-x-auto">
+        <div className="warm-panel overflow-x-auto rounded-2xl">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/[0.08] bg-white/[0.03] text-slate-300">
+            <thead className="border-b border-[#E7E5E4] bg-[#FAF7F2] text-[#57534E]">
               <tr>
                 <th className="px-4 py-3.5 font-semibold">Select</th>
                 <th className="px-4 py-3.5 font-semibold">Scenario ID &amp; Name</th>
@@ -371,10 +430,10 @@ export default function ScenariosPage() {
                 <th className="px-4 py-3.5 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06] font-mono">
+            <tbody className="divide-y divide-[#E7E5E4] font-mono">
               {scenariosLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#57534E]">
                     Loading scenario catalog...
                   </td>
                 </tr>
@@ -382,38 +441,44 @@ export default function ScenariosPage() {
                 scenarios.map((s: ScenarioSummaryResponse) => {
                   const isChecked = selectedScenarioIds.includes(s.id);
                   return (
-                    <tr key={s.id} className="hover:bg-white/[0.04] transition">
+                    <tr key={s.id} className="transition hover:bg-[#FAF7F2]">
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleSelectScenario(s.id)}
-                          className="rounded border-white/20 text-purple-500 focus:ring-0 cursor-pointer"
+                          className="cursor-pointer rounded border-[#D6D3D1] text-[#059669] focus:ring-[#10B981]"
                         />
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-bold text-cyan-300">{s.id}</div>
-                        <div className="font-sans text-xs text-slate-100">{s.name}</div>
+                        <div className="font-bold text-[#047857]">{s.id}</div>
+                        <div className="font-sans text-xs font-medium text-[#1C1917]">{s.name}</div>
                       </td>
-                      <td className="px-4 py-3 text-white font-bold">{s.total_blocks}</td>
-                      <td className="px-4 py-3 text-white font-bold">{s.total_disruption_minutes}m</td>
+                      <td className="px-4 py-3 font-bold text-[#1C1917]">{s.total_blocks}</td>
+                      <td className="px-4 py-3 font-bold text-[#1C1917]">
+                        {s.total_disruption_minutes}m
+                      </td>
                       <td className="px-4 py-3">
-                        <span className={s.delayed_tasks > 0 ? "text-rose-400" : "text-emerald-300"}>
+                        <span
+                          className={
+                            s.delayed_tasks > 0 ? "font-bold text-[#B91C1C]" : "text-[#047857]"
+                          }
+                        >
                           {s.delayed_tasks}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-amber-300 font-bold">
+                      <td className="px-4 py-3 font-bold text-[#C2410C]">
                         {s.composite_penalty_score.toFixed(0)}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/25">
+                        <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857]">
                           {s.status}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <button
                           onClick={() => deleteMutation.mutate(s.id)}
-                          className="text-slate-400 hover:text-rose-400 transition"
+                          className="text-[#78716C] transition hover:text-[#DC2626]"
                           title="Delete Scenario"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -424,8 +489,9 @@ export default function ScenariosPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
-                    No scenarios simulated yet. Click &quot;Simulate New Scenario&quot; above to run one.
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#57534E]">
+                    No scenarios simulated yet. Click &quot;Simulate New Scenario&quot; above to run
+                    one.
                   </td>
                 </tr>
               )}
@@ -436,16 +502,16 @@ export default function ScenariosPage() {
 
       {/* Simulate Modal */}
       {isRunModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4">
-          <div className="glass-modal w-full max-w-lg rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm">
+          <div className="warm-modal max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl p-6">
+            <div className="flex items-center justify-between border-b border-[#E7E5E4] pb-3">
               <div className="flex items-center space-x-2">
-                <GitBranch className="h-4 w-4 text-cyan-400" />
-                <h2 className="text-sm font-semibold text-white">Simulate What-If Scenario</h2>
+                <GitBranch className="h-4 w-4 text-[#EA580C]" />
+                <h2 className="text-sm font-semibold text-[#1C1917]">Simulate What-If Scenario</h2>
               </div>
               <button
                 onClick={() => setIsRunModalOpen(false)}
-                className="text-slate-400 hover:text-white text-xs rounded-lg px-2 py-1 hover:bg-white/[0.08]"
+                className="rounded-lg px-2 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
               >
                 Close
               </button>
@@ -453,72 +519,74 @@ export default function ScenariosPage() {
 
             <form onSubmit={handleRunSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 mb-1">Scenario Name</label>
+                <label className="mb-1 block font-medium text-[#57534E]">Scenario Name</label>
                 <input
                   type="text"
                   required
                   value={scenarioName}
                   onChange={(e) => setScenarioName(e.target.value)}
-                  className="glass-input w-full rounded-xl p-2.5"
+                  className="warm-input w-full rounded-xl p-2.5"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1">Description / Notes</label>
+                <label className="mb-1 block font-medium text-[#57534E]">Description / Notes</label>
                 <input
                   type="text"
                   value={scenarioDesc}
                   onChange={(e) => setScenarioDesc(e.target.value)}
-                  className="glass-input w-full rounded-xl p-2.5"
+                  className="warm-input w-full rounded-xl p-2.5"
                 />
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-                <span className="font-semibold text-slate-200">Department Crew Gang Capacities</span>
+              <div className="space-y-2 border-t border-[#E7E5E4] pt-2">
+                <span className="font-semibold text-[#1C1917]">
+                  Department Crew Gang Capacities
+                </span>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-slate-400 mb-1">ENG Gangs</label>
+                    <label className="mb-1 block text-[#57534E]">ENG Gangs</label>
                     <input
                       type="number"
                       min={1}
                       max={6}
                       value={engCap}
                       onChange={(e) => setEngCap(Number(e.target.value))}
-                      className="glass-input w-full rounded-xl p-2.5 font-mono"
+                      className="warm-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">TRD Gangs</label>
+                    <label className="mb-1 block text-[#57534E]">TRD Gangs</label>
                     <input
                       type="number"
                       min={1}
                       max={6}
                       value={trdCap}
                       onChange={(e) => setTrdCap(Number(e.target.value))}
-                      className="glass-input w-full rounded-xl p-2.5 font-mono"
+                      className="warm-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">SNT Gangs</label>
+                    <label className="mb-1 block text-[#57534E]">SNT Gangs</label>
                     <input
                       type="number"
                       min={1}
                       max={6}
                       value={sntCap}
                       onChange={(e) => setSntCap(Number(e.target.value))}
-                      className="glass-input w-full rounded-xl p-2.5 font-mono"
+                      className="warm-input w-full rounded-xl p-2.5 font-mono"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-                <label className="flex items-center space-x-2 text-slate-200 cursor-pointer">
+              <div className="space-y-2 border-t border-[#E7E5E4] pt-2">
+                <label className="flex cursor-pointer items-center space-x-2 text-[#1C1917]">
                   <input
                     type="checkbox"
                     checked={hasRestriction}
                     onChange={(e) => setHasRestriction(e.target.checked)}
-                    className="rounded border-white/20 text-cyan-500 focus:ring-0"
+                    className="rounded border-[#D6D3D1] text-[#059669] focus:ring-[#10B981]"
                   />
                   <span>Inject Section Restriction / Line Closure</span>
                 </label>
@@ -526,11 +594,11 @@ export default function ScenariosPage() {
                 {hasRestriction && (
                   <div className="grid grid-cols-3 gap-3 pl-6 pt-1">
                     <div>
-                      <label className="block text-slate-400 mb-1">Section</label>
+                      <label className="mb-1 block text-[#57534E]">Section</label>
                       <select
                         value={restrictedSection}
                         onChange={(e) => setRestrictedSection(e.target.value)}
-                        className="glass-input w-full rounded-xl p-2"
+                        className="warm-input w-full rounded-xl p-2"
                       >
                         {sections?.map((sec) => (
                           <option key={sec.id} value={sec.id}>
@@ -540,34 +608,34 @@ export default function ScenariosPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-slate-400 mb-1">Start (min)</label>
+                      <label className="mb-1 block text-[#57534E]">Start (min)</label>
                       <input
                         type="number"
                         value={restrictStart}
                         onChange={(e) => setRestrictStart(Number(e.target.value))}
-                        className="glass-input w-full rounded-xl p-2 font-mono"
+                        className="warm-input w-full rounded-xl p-2 font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-400 mb-1">End (min)</label>
+                      <label className="mb-1 block text-[#57534E]">End (min)</label>
                       <input
                         type="number"
                         value={restrictEnd}
                         onChange={(e) => setRestrictEnd(Number(e.target.value))}
-                        className="glass-input w-full rounded-xl p-2 font-mono"
+                        className="warm-input w-full rounded-xl p-2 font-mono"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-                <label className="flex items-center space-x-2 text-slate-200 cursor-pointer">
+              <div className="space-y-2 border-t border-[#E7E5E4] pt-2">
+                <label className="flex cursor-pointer items-center space-x-2 text-[#1C1917]">
                   <input
                     type="checkbox"
                     checked={hasEmergency}
                     onChange={(e) => setHasEmergency(e.target.checked)}
-                    className="rounded border-white/20 text-rose-500 focus:ring-0"
+                    className="rounded border-[#D6D3D1] text-[#DC2626] focus:ring-[#EF4444]"
                   />
                   <span>Inject Emergency Urgent Task</span>
                 </label>
@@ -575,33 +643,35 @@ export default function ScenariosPage() {
                 {hasEmergency && (
                   <div className="space-y-2 pl-6 pt-1">
                     <div>
-                      <label className="block text-slate-400 mb-1">Emergency Title</label>
+                      <label className="mb-1 block text-[#57534E]">Emergency Title</label>
                       <input
                         type="text"
                         value={emergencyTitle}
                         onChange={(e) => setEmergencyTitle(e.target.value)}
-                        className="glass-input w-full rounded-xl p-2"
+                        className="warm-input w-full rounded-xl p-2"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-slate-400 mb-1">Department</label>
+                        <label className="mb-1 block text-[#57534E]">Department</label>
                         <select
                           value={emergencyDept}
                           onChange={(e) => setEmergencyDept(e.target.value)}
-                          className="glass-input w-full rounded-xl p-2"
+                          className="warm-input w-full rounded-xl p-2"
                         >
-                          <option value="ENGINEERING">Engineering</option>
-                          <option value="TRD">TRD</option>
-                          <option value="SNT">S&amp;T</option>
+                          {DEPARTMENTS.map((dept) => (
+                            <option key={dept} value={dept}>
+                              {getDepartmentShortLabel(dept)}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-slate-400 mb-1">Section</label>
+                        <label className="mb-1 block text-[#57534E]">Section</label>
                         <select
                           value={emergencySection}
                           onChange={(e) => setEmergencySection(e.target.value)}
-                          className="glass-input w-full rounded-xl p-2"
+                          className="warm-input w-full rounded-xl p-2"
                         >
                           {sections?.map((sec) => (
                             <option key={sec.id} value={sec.id}>
@@ -615,18 +685,18 @@ export default function ScenariosPage() {
                 )}
               </div>
 
-              <div className="pt-3 flex justify-end space-x-2 border-t border-white/[0.08]">
+              <div className="flex justify-end space-x-2 border-t border-[#E7E5E4] pt-3">
                 <button
                   type="button"
                   onClick={() => setIsRunModalOpen(false)}
-                  className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-slate-200 hover:bg-white/[0.1] transition"
+                  className="rounded-xl border border-[#E7E5E4] bg-white px-4 py-2 font-medium text-[#57534E] transition hover:bg-[#FAF7F2]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={runMutation.isPending}
-                  className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2 font-semibold text-white hover:from-cyan-500 hover:to-blue-500 disabled:opacity-50 transition"
+                  className="rounded-xl bg-[#EA580C] px-5 py-2 font-semibold text-white transition hover:bg-[#C2410C] disabled:opacity-50"
                 >
                   {runMutation.isPending ? "Simulating CP-SAT..." : "Run Simulation"}
                 </button>

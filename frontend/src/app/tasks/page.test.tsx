@@ -48,7 +48,7 @@ describe("TasksPage Component", () => {
     await waitFor(() => {
       expect(screen.getByText("TASK-001")).toBeInTheDocument();
       expect(screen.getByText("[ENG] Track Tamping & Lining")).toBeInTheDocument();
-      expect(screen.getByText("Engineering")).toBeInTheDocument();
+      expect(screen.getByText("P-Way (ENG)")).toBeInTheDocument();
       expect(screen.getByText("Line Block")).toBeInTheDocument();
     });
   });

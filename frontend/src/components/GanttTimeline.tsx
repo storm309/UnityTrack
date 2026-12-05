@@ -12,6 +12,11 @@ import {
   TrainSlotResponse,
 } from "@/lib/api-client";
 import {
+  Department,
+  getDepartmentBadgeClasses,
+  getDepartmentShortLabel,
+} from "@/lib/departments";
+import {
   Calendar,
   Layers,
   Train,
@@ -26,7 +31,7 @@ interface GanttTimelineProps {
   corridorId?: string;
 }
 
-type DepartmentFilter = "ALL" | "ENGINEERING" | "TRD" | "SNT" | "BUNDLED";
+type DepartmentFilter = "ALL" | Department | "BUNDLED";
 
 export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelineProps) {
   const [selectedDay, setSelectedDay] = useState<number>(1);
@@ -50,7 +55,6 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
     if (sectionsData && sectionsData.length > 0) {
       return [...sectionsData].sort((a, b) => a.id.localeCompare(b.id));
     }
-    // Standard Northern Corridor 8 sections
     return [
       { id: "SEC-01", name: "Ghaziabad Junction", corridor_id: "CORR-01", km_start: 0, km_end: 18.5, order_index: 1 },
       { id: "SEC-02", name: "Maripat - Dadri", corridor_id: "CORR-01", km_start: 18.5, km_end: 40.5, order_index: 2 },
@@ -79,11 +83,9 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
   // Filter planned blocks for the selected day and department
   const dayBlocks = useMemo(() => {
     return plan.planned_blocks.filter((blk) => {
-      // Overlaps with selected day
       const inDay = blk.end_min > dayStartMin && blk.start_min < dayEndMin;
       if (!inDay) return false;
 
-      // Department filter
       if (departmentFilter === "ALL") return true;
       if (departmentFilter === "BUNDLED") {
         return blk.is_cross_departmental || blk.departments.length > 1;
@@ -98,7 +100,6 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
 
     const grouped = new Map<string, TrainSlotResponse[]>();
     trainsData.forEach((slot) => {
-      // Check if slot falls in current day
       if (slot.end_min > dayStartMin && slot.start_min < dayEndMin) {
         if (!grouped.has(slot.train_no)) {
           grouped.set(slot.train_no, []);
@@ -114,13 +115,11 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
     }[] = [];
 
     grouped.forEach((slots, trainNo) => {
-      // Sort slots by section or start time
       slots.sort((a, b) => a.start_min - b.start_min);
       const points = slots
         .filter((s) => sectionIndexMap.has(s.section_id))
         .map((s) => {
           const yIdx = sectionIndexMap.get(s.section_id) ?? 0;
-          // Midpoint of train transit in day minutes (0 to 1440)
           const midMin = (s.start_min + s.end_min) / 2;
           const xMin = Math.max(0, Math.min(1440, midMin - dayStartMin));
           return { xMin, yIdx, slot: s };
@@ -138,7 +137,6 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
     return paths;
   }, [trainsData, dayStartMin, dayEndMin, sectionIndexMap]);
 
-  // 2-hour tick marks: [0, 120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200, 1320, 1440]
   const timeTicks = [
     { min: 0, label: "00:00" },
     { min: 120, label: "02:00" },
@@ -155,7 +153,6 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
     { min: 1440, label: "24:00" },
   ];
 
-  // Helper formatting minute offset to HH:MM
   const formatMinToTime = (minOffset: number) => {
     const min = ((minOffset % 1440) + 1440) % 1440;
     const h = Math.floor(min / 60);
@@ -163,14 +160,14 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
     return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
   };
 
-  // Color generator for block rectangles
+  // Warm semantic colors for block bars
   const getBlockStyles = (block: PlannedBlockResponse) => {
     if (block.is_cross_departmental || block.departments.length > 1) {
       return {
-        bg: "bg-gradient-to-r from-indigo-600 to-purple-600",
-        border: "border-indigo-400/50",
-        text: "text-white",
-        badge: "bg-purple-950/80 text-purple-200 border-purple-400/40",
+        bg: "bg-gradient-to-r from-[#059669] to-[#EA580C]",
+        border: "border-[#047857]",
+        text: "text-white font-bold",
+        durationText: "text-white/95",
       };
     }
     const dept = block.departments[0] || "";
@@ -178,100 +175,100 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
       case "ENGINEERING":
       case "ENG":
         return {
-          bg: "bg-amber-500",
-          border: "border-amber-400",
-          text: "text-slate-950 font-bold",
-          badge: "bg-amber-950/80 text-amber-300 border-amber-500/40",
+          bg: "bg-[#F59E0B]",
+          border: "border-[#D97706]",
+          text: "text-[#1C1917] font-bold",
+          durationText: "text-[#1C1917]/90",
         };
+      case "TRACTION":
       case "TRD":
         return {
-          bg: "bg-sky-500",
-          border: "border-sky-400",
-          text: "text-slate-950 font-bold",
-          badge: "bg-sky-950/80 text-sky-300 border-sky-500/40",
+          bg: "bg-[#EA580C]",
+          border: "border-[#C2410C]",
+          text: "text-white font-bold",
+          durationText: "text-white/95",
         };
       case "SNT":
       case "S&T":
         return {
-          bg: "bg-emerald-500",
-          border: "border-emerald-400",
-          text: "text-slate-950 font-bold",
-          badge: "bg-emerald-950/80 text-emerald-300 border-emerald-500/40",
+          bg: "bg-[#10B981]",
+          border: "border-[#059669]",
+          text: "text-white font-bold",
+          durationText: "text-white/95",
         };
       default:
         return {
-          bg: "bg-indigo-600",
-          border: "border-indigo-400",
+          bg: "bg-[#047857]",
+          border: "border-[#065F46]",
           text: "text-white font-bold",
-          badge: "bg-indigo-950/80 text-indigo-300 border-indigo-500/40",
+          durationText: "text-white/95",
         };
     }
   };
 
-  // Row height in pixels for each section
   const ROW_HEIGHT = 56;
   const HEADER_HEIGHT = 42;
   const TOTAL_HEIGHT = sections.length * ROW_HEIGHT + HEADER_HEIGHT;
 
   return (
-    <div className="glass-panel space-y-4 rounded-2xl p-5 sm:p-6">
+    <div className="warm-panel space-y-4 rounded-2xl p-5 sm:p-6">
       {/* Header & Controls Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E7E5E4] pb-4 sm:flex-row sm:items-center">
         <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <Train className="h-5 w-5 text-emerald-400" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-2">
+            <Train className="h-5 w-5 text-[#059669]" />
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1917]">
               Corridor Time-Space Gantt Diagram (Section 7)
             </h2>
-            <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-400 border border-emerald-500/30">
+            <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#047857]">
               7-Day Horizon
             </span>
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#57534E]">
             Interactive train timetable strings overlaid with CP-SAT maintenance possessions across corridor track sections.
           </p>
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-300 font-mono">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] font-medium text-[#44403C]">
           <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-amber-500" />
+            <span className="h-3 w-3 rounded bg-[#F59E0B]" />
             <span>Engineering</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-sky-500" />
+            <span className="h-3 w-3 rounded bg-[#EA580C]" />
             <span>TRD</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-emerald-500" />
-            <span>S&T</span>
+            <span className="h-3 w-3 rounded bg-[#10B981]" />
+            <span>S&amp;T</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-gradient-to-r from-indigo-500 to-purple-500" />
+            <span className="h-3 w-3 rounded bg-gradient-to-r from-[#059669] to-[#EA580C]" />
             <span>Bundled</span>
           </div>
-          <div className="flex items-center gap-1.5 text-rose-400">
-            <span className="h-0.5 w-4 bg-rose-500 inline-block" />
+          <div className="flex items-center gap-1.5 text-[#B91C1C]">
+            <span className="inline-block h-0.5 w-4 bg-[#DC2626]" />
             <span>Train Path</span>
           </div>
         </div>
       </div>
 
       {/* Toolbar: Day Selector, Filter, and Train Toggle */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+      <div className="flex flex-col justify-between gap-3 text-xs md:flex-row md:items-center">
         {/* Day Switcher */}
         <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
-          <span className="text-slate-400 font-medium mr-1 flex items-center gap-1">
-            <Calendar className="h-3.5 w-3.5 text-slate-500" /> Day:
+          <span className="mr-1 flex items-center gap-1 font-medium text-[#57534E]">
+            <Calendar className="h-3.5 w-3.5 text-[#78716C]" /> Day:
           </span>
           {[1, 2, 3, 4, 5, 6, 7].map((d) => (
             <button
               key={d}
               onClick={() => setSelectedDay(d)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition ${
                 selectedDay === d
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  ? "bg-[#059669] text-white shadow-sm"
+                  : "border border-[#E7E5E4] bg-white text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
               }`}
             >
               Day {d}
@@ -280,45 +277,54 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
         </div>
 
         {/* Action Buttons: Department filter & Train visibility */}
-        <div className="flex items-center gap-2">
-          {/* Department filter */}
-          <div className="flex items-center rounded-lg bg-slate-950 p-0.5 border border-slate-800 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-0.5 text-[11px]">
             <button
               onClick={() => setDepartmentFilter("ALL")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                departmentFilter === "ALL" ? "bg-slate-800 text-white font-semibold" : "text-slate-400 hover:text-white"
+              className={`rounded-md px-2 py-0.5 transition ${
+                departmentFilter === "ALL"
+                  ? "bg-white font-semibold text-[#1C1917] shadow-xs"
+                  : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
               All
             </button>
             <button
               onClick={() => setDepartmentFilter("ENGINEERING")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                departmentFilter === "ENGINEERING" ? "bg-amber-500/20 text-amber-300 font-semibold" : "text-slate-400 hover:text-white"
+              className={`rounded-md px-2 py-0.5 transition ${
+                departmentFilter === "ENGINEERING"
+                  ? "bg-[#FFF7ED] font-semibold text-[#C2410C]"
+                  : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
               ENG
             </button>
             <button
-              onClick={() => setDepartmentFilter("TRD")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                departmentFilter === "TRD" ? "bg-sky-500/20 text-sky-300 font-semibold" : "text-slate-400 hover:text-white"
+              onClick={() => setDepartmentFilter("TRACTION")}
+              className={`rounded-md px-2 py-0.5 transition ${
+                departmentFilter === "TRACTION"
+                  ? "bg-[#FFEDD5] font-semibold text-[#9A3412]"
+                  : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
               TRD
             </button>
             <button
               onClick={() => setDepartmentFilter("SNT")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                departmentFilter === "SNT" ? "bg-emerald-500/20 text-emerald-300 font-semibold" : "text-slate-400 hover:text-white"
+              className={`rounded-md px-2 py-0.5 transition ${
+                departmentFilter === "SNT"
+                  ? "bg-[#ECFDF5] font-semibold text-[#047857]"
+                  : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
-              S&T
+              S&amp;T
             </button>
             <button
               onClick={() => setDepartmentFilter("BUNDLED")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                departmentFilter === "BUNDLED" ? "bg-purple-600/30 text-purple-300 font-semibold" : "text-slate-400 hover:text-white"
+              className={`rounded-md px-2 py-0.5 transition ${
+                departmentFilter === "BUNDLED"
+                  ? "bg-[#D1FAE5] font-semibold text-[#065F46]"
+                  : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
               Bundled
@@ -330,53 +336,55 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
             onClick={() => setShowTrains(!showTrains)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
               showTrains
-                ? "border-rose-500/30 bg-rose-950/20 text-rose-300 hover:bg-rose-950/30"
-                : "border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200"
+                ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                : "border-[#E7E5E4] bg-white text-[#57534E] hover:text-[#1C1917]"
             }`}
           >
-            {showTrains ? <Eye className="h-3.5 w-3.5 text-rose-400" /> : <EyeOff className="h-3.5 w-3.5 text-slate-500" />}
+            {showTrains ? (
+              <Eye className="h-3.5 w-3.5 text-[#DC2626]" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 text-[#78716C]" />
+            )}
             <span>{showTrains ? "Hide Trains" : "Show Trains"}</span>
           </button>
         </div>
       </div>
 
       {/* Main Diagram Area */}
-      <div className="relative overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 shadow-inner">
-        <div className="min-w-[960px] relative select-none" style={{ height: TOTAL_HEIGHT }}>
+      <div className="relative overflow-x-auto rounded-xl border border-[#E7E5E4] bg-[#FFFBF5] shadow-inner">
+        <div className="relative min-w-[960px] select-none" style={{ height: TOTAL_HEIGHT }}>
           {/* Section labels column on the left */}
-          <div className="absolute top-0 left-0 bottom-0 w-44 border-r border-slate-800 bg-slate-950 z-20">
-            {/* Header placeholder */}
+          <div className="absolute bottom-0 left-0 top-0 z-20 w-44 border-r border-[#D1FAE5] bg-[#F3FAF6]">
             <div
-              className="border-b border-slate-800 px-3 flex items-center justify-between text-[11px] font-semibold text-slate-400 uppercase tracking-wider"
+              className="flex items-center justify-between border-b border-[#D1FAE5] px-3 text-[11px] font-semibold uppercase tracking-wider text-[#065F46]"
               style={{ height: HEADER_HEIGHT }}
             >
               <span>Track Section</span>
-              <span className="text-[10px] text-slate-500 font-mono">Km</span>
+              <span className="font-mono text-[10px] text-[#57534E]">Km</span>
             </div>
 
-            {/* Section rows labels */}
             {sections.map((sec) => (
               <div
                 key={sec.id}
-                className="px-3 border-b border-slate-800/60 flex flex-col justify-center text-xs transition hover:bg-slate-900/50"
+                className="flex flex-col justify-center border-b border-[#E7E5E4] px-3 text-xs transition hover:bg-[#ECFDF5]"
                 style={{ height: ROW_HEIGHT }}
               >
                 <div className="flex items-center justify-between font-mono">
-                  <span className="font-bold text-slate-200">{sec.id}</span>
-                  <span className="text-[10px] text-slate-500">{sec.km_start}k</span>
+                  <span className="font-bold text-[#1C1917]">{sec.id}</span>
+                  <span className="text-[10px] text-[#57534E]">{sec.km_start}k</span>
                 </div>
-                <span className="text-[10px] text-slate-400 truncate" title={sec.name}>
+                <span className="truncate text-[10px] text-[#57534E]" title={sec.name}>
                   {sec.name}
                 </span>
               </div>
             ))}
           </div>
 
-          {/* Time & Grid Area (offset by 44rem = 176px for left section label) */}
-          <div className="absolute top-0 left-44 right-0 bottom-0">
+          {/* Time & Grid Area */}
+          <div className="absolute bottom-0 left-44 right-0 top-0">
             {/* Horizontal Timeline Header */}
             <div
-              className="border-b border-slate-800 relative bg-slate-950/80 text-[11px] font-mono text-slate-400"
+              className="relative border-b border-[#E7E5E4] bg-[#FAF7F2] font-mono text-[11px] text-[#57534E]"
               style={{ height: HEADER_HEIGHT }}
             >
               {timeTicks.map((tick) => {
@@ -384,10 +392,10 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                 return (
                   <div
                     key={tick.min}
-                    className="absolute top-0 bottom-0 flex flex-col justify-center items-start border-l border-slate-800/80 pl-1.5"
+                    className="absolute bottom-0 top-0 flex flex-col items-start justify-center border-l border-[#E7E5E4] pl-1.5"
                     style={{ left: `${leftPct}%` }}
                   >
-                    <span className="text-[10px] font-semibold text-slate-300">{tick.label}</span>
+                    <span className="text-[10px] font-semibold text-[#44403C]">{tick.label}</span>
                   </div>
                 );
               })}
@@ -397,24 +405,23 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
             {sections.map((sec, idx) => (
               <div
                 key={sec.id}
-                className="absolute left-0 right-0 border-b border-slate-800/40"
+                className="absolute left-0 right-0 border-b border-[#E7E5E4]/80"
                 style={{
                   top: HEADER_HEIGHT + idx * ROW_HEIGHT,
                   height: ROW_HEIGHT,
                 }}
               >
-                {/* 2-hour vertical grid lines */}
                 {timeTicks.map((tick) => (
                   <div
                     key={tick.min}
-                    className="absolute top-0 bottom-0 border-l border-slate-900/80"
+                    className="absolute bottom-0 top-0 border-l border-[#E7E5E4]/60"
                     style={{ left: `${(tick.min / 1440) * 100}%` }}
                   />
                 ))}
 
-                {/* Night Window subtle highlight (00:30 to 04:30 = 30 to 270 min) */}
+                {/* Night Window subtle highlight (00:30 to 04:30) */}
                 <div
-                  className="absolute top-0 bottom-0 bg-indigo-500/[0.03] border-x border-indigo-500/10 pointer-events-none"
+                  className="pointer-events-none absolute bottom-0 top-0 border-x border-[#10B981]/20 bg-[#10B981]/[0.06]"
                   style={{
                     left: `${(30 / 1440) * 100}%`,
                     width: `${((270 - 30) / 1440) * 100}%`,
@@ -422,9 +429,9 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                   title="Night Possession Window (00:30 - 04:30)"
                 />
 
-                {/* Midday Lull subtle highlight (11:30 to 13:30 = 690 to 810 min) */}
+                {/* Midday Lull subtle highlight (11:30 to 13:30) */}
                 <div
-                  className="absolute top-0 bottom-0 bg-sky-500/[0.03] border-x border-sky-500/10 pointer-events-none"
+                  className="pointer-events-none absolute bottom-0 top-0 border-x border-[#F97316]/15 bg-[#F97316]/[0.05]"
                   style={{
                     left: `${(690 / 1440) * 100}%`,
                     width: `${((810 - 690) / 1440) * 100}%`,
@@ -434,10 +441,10 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
               </div>
             ))}
 
-            {/* SVG Overlay for Train Timetable Paths (Diagonal lines) */}
+            {/* SVG Overlay for Train Timetable Paths */}
             {showTrains && (
               <svg
-                className="absolute inset-0 w-full h-full pointer-events-none z-10"
+                className="pointer-events-none absolute inset-0 z-10 h-full w-full"
                 style={{ top: HEADER_HEIGHT, height: sections.length * ROW_HEIGHT }}
                 preserveAspectRatio="none"
                 viewBox={`0 0 1440 ${sections.length * ROW_HEIGHT}`}
@@ -446,19 +453,23 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                   if (tp.points.length < 2) return null;
                   const isHovered = hoveredTrain === tp.train_no;
 
-                  // Build SVG path data
                   const d = tp.points.reduce((acc, pt, i) => {
                     const y = pt.yIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
                     return i === 0 ? `M ${pt.xMin} ${y}` : `${acc} L ${pt.xMin} ${y}`;
                   }, "");
 
-                  // Line style by priority
                   const strokeColor =
                     tp.priority === 1
-                      ? isHovered ? "#fda4af" : "#f43f5e"
+                      ? isHovered
+                        ? "#B91C1C"
+                        : "#DC2626"
                       : tp.priority === 2
-                      ? isHovered ? "#cbd5e1" : "#94a3b8"
-                      : isHovered ? "#fde047" : "#eab308";
+                      ? isHovered
+                        ? "#1E293B"
+                        : "#475569"
+                      : isHovered
+                      ? "#B45309"
+                      : "#D97706";
 
                   const strokeWidth = isHovered ? 3.0 : tp.priority === 1 ? 2.0 : 1.5;
                   const strokeDash = tp.priority >= 4 ? "4 4" : undefined;
@@ -479,7 +490,6 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                         opacity={hoveredTrain && !isHovered ? 0.25 : 0.85}
                         className="transition-all duration-150"
                       />
-                      {/* Train label at start of path */}
                       {tp.points.length > 0 && (
                         <text
                           x={tp.points[0].xMin + 3}
@@ -488,7 +498,7 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                           fontSize={9}
                           fontFamily="monospace"
                           fontWeight="bold"
-                          opacity={isHovered ? 1 : 0.75}
+                          opacity={isHovered ? 1 : 0.85}
                         >
                           {tp.train_no.split("-")[0]}
                         </text>
@@ -499,16 +509,15 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
               </svg>
             )}
 
-            {/* Scheduled Maintenance Blocks (Horizontal Bars) */}
+            {/* Scheduled Maintenance Blocks */}
             <div
-              className="absolute inset-0 z-20 pointer-events-auto"
+              className="pointer-events-auto absolute inset-0 z-20"
               style={{ top: HEADER_HEIGHT, height: sections.length * ROW_HEIGHT }}
             >
               {dayBlocks.map((blk) => {
                 const yIdx = sectionIndexMap.get(blk.section_id);
                 if (yIdx === undefined) return null;
 
-                // Relative start and end within the day (0 to 1440 min)
                 const startInDay = Math.max(0, blk.start_min - dayStartMin);
                 const endInDay = Math.min(1440, blk.end_min - dayStartMin);
                 const durationInDay = endInDay - startInDay;
@@ -533,21 +542,23 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
                       top: topPx,
                       height: heightPx,
                     }}
-                    className={`absolute rounded-md cursor-pointer transition-all duration-150 border px-2 flex items-center justify-between text-xs shadow-md hover:scale-[1.02] hover:z-30 ${
+                    className={`absolute flex cursor-pointer items-center justify-between rounded-md border px-2 text-xs shadow-sm transition-all duration-150 hover:z-30 hover:scale-[1.02] ${
                       styles.bg
-                    } ${styles.border} ${isSelected ? "ring-2 ring-white ring-offset-2 ring-offset-slate-950 z-30" : ""}`}
+                    } ${styles.border} ${
+                      isSelected ? "z-30 ring-2 ring-[#1C1917] ring-offset-2 ring-offset-[#FFFBF5]" : ""
+                    }`}
                     title={`Click to inspect block ${blk.id} (${blk.duration_min}m possession on ${blk.section_id})`}
                   >
                     <div className="flex items-center space-x-1.5 truncate">
-                      <span className={`font-mono font-bold text-[11px] truncate ${styles.text}`}>
+                      <span className={`truncate font-mono text-[11px] ${styles.text}`}>
                         {blk.id}
                       </span>
                       {blk.is_cross_departmental && (
-                        <Sparkles className="h-3 w-3 text-yellow-300 shrink-0" />
+                        <Sparkles className="h-3 w-3 shrink-0 text-[#FEF3C7]" />
                       )}
                     </div>
 
-                    <div className="hidden sm:flex items-center space-x-1 text-[10px] font-mono opacity-90">
+                    <div className={`hidden items-center space-x-1 font-mono text-[10px] sm:flex ${styles.durationText}`}>
                       <span>{blk.duration_min}m</span>
                     </div>
                   </div>
@@ -558,19 +569,19 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
         </div>
       </div>
 
-      {/* Block Details Inspector Popover / Card */}
+      {/* Block Details Inspector Card */}
       {selectedBlock && (
-        <div className="rounded-xl border border-emerald-500/40 bg-slate-950 p-5 space-y-4 shadow-2xl animate-in fade-in duration-150">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <div className="flex items-center space-x-3">
-              <span className="font-mono text-base font-bold text-emerald-400">
+        <div className="animate-in fade-in space-y-4 rounded-xl border border-[#A7F3D0] bg-white p-5 shadow-md duration-150">
+          <div className="flex items-center justify-between border-b border-[#E7E5E4] pb-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-base font-bold text-[#047857]">
                 {selectedBlock.id}
               </span>
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-[#1C1917]">
                 {selectedBlock.section_name} ({selectedBlock.section_id})
               </h3>
               {selectedBlock.is_cross_departmental && (
-                <span className="rounded-full bg-purple-500/15 border border-purple-500/30 px-2.5 py-0.5 text-[11px] font-bold text-purple-300">
+                <span className="rounded-full border border-[#FED7AA] bg-[#FFF7ED] px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C]">
                   Cross-Departmental Block
                 </span>
               )}
@@ -578,56 +589,56 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
 
             <button
               onClick={() => setSelectedBlock(null)}
-              className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="rounded-lg p-1 text-[#57534E] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
               aria-label="Close block inspector"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Time Window</span>
-              <span className="text-white font-bold">
+          <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
+            <div className="rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3">
+              <span className="block text-[10px] text-[#57534E]">Time Window</span>
+              <span className="font-bold text-[#1C1917]">
                 {formatMinToTime(selectedBlock.start_min)} → {formatMinToTime(selectedBlock.end_min)}
               </span>
-              <span className="text-[10px] text-slate-500 block">
+              <span className="block text-[10px] text-[#78716C]">
                 {selectedBlock.start_min}m - {selectedBlock.end_min}m
               </span>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Possession Duration</span>
-              <span className="text-emerald-400 font-bold text-sm">
+            <div className="rounded-lg border border-[#D1FAE5] bg-[#ECFDF5]/60 p-3">
+              <span className="block text-[10px] text-[#57534E]">Possession Duration</span>
+              <span className="text-sm font-bold text-[#047857]">
                 {selectedBlock.duration_min} minutes
               </span>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Possession Types</span>
-              <div className="flex gap-1.5 mt-0.5 font-sans">
+            <div className="rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3">
+              <span className="block text-[10px] text-[#57534E]">Possession Types</span>
+              <div className="mt-1 flex flex-wrap gap-1.5 font-sans">
                 {selectedBlock.requires_track_block && (
-                  <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.2 text-[10px] text-amber-400">
+                  <span className="rounded border border-[#FED7AA] bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-semibold text-[#C2410C]">
                     Track Block
                   </span>
                 )}
                 {selectedBlock.requires_power_off && (
-                  <span className="rounded bg-sky-500/10 border border-sky-500/20 px-1.5 py-0.2 text-[10px] text-sky-400">
+                  <span className="rounded border border-[#FDBA74] bg-[#FFEDD5] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A3412]">
                     OHE Power-Off
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="rounded-lg bg-slate-900/60 p-3 border border-slate-800/80">
-              <span className="text-slate-400 text-[10px] block">Departments</span>
-              <div className="flex gap-1 mt-0.5 font-sans">
+            <div className="rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3">
+              <span className="block text-[10px] text-[#57534E]">Departments</span>
+              <div className="mt-1 flex flex-wrap gap-1 font-sans">
                 {selectedBlock.departments.map((d) => (
                   <span
                     key={d}
-                    className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.2 text-[10px] text-slate-200"
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${getDepartmentBadgeClasses(d)}`}
                   >
-                    {d}
+                    {getDepartmentShortLabel(d)}
                   </span>
                 ))}
               </div>
@@ -636,40 +647,42 @@ export function GanttTimeline({ plan, corridorId = "CORR-01" }: GanttTimelinePro
 
           {/* Assigned Tasks in Block */}
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-emerald-400" />
+            <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#44403C]">
+              <Layers className="h-3.5 w-3.5 text-[#059669]" />
               <span>Assigned Maintenance Tasks ({selectedBlock.tasks.length})</span>
             </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               {selectedBlock.tasks.map((task: PlannedTaskResponse) => (
                 <div
                   key={task.task_id}
-                  className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 flex items-start justify-between gap-3"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-[#E7E5E4] bg-[#FAF7F2] p-3"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono font-bold text-emerald-400 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold text-[#047857]">
                         {task.task_id}
                       </span>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono text-slate-300">
-                        {task.department}
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${getDepartmentBadgeClasses(task.department)}`}
+                      >
+                        {getDepartmentShortLabel(task.department)}
                       </span>
                       {task.is_delayed && (
-                        <span className="rounded bg-red-500/15 border border-red-500/30 px-1.5 py-0.2 text-[10px] text-red-400">
+                        <span className="rounded border border-[#FECACA] bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]">
                           +{task.delay_minutes}m Delayed
                         </span>
                       )}
                     </div>
-                    <p className="text-slate-200 text-xs font-medium">{task.title}</p>
-                    <p className="text-slate-500 text-[11px] font-mono">
+                    <p className="text-xs font-medium text-[#1C1917]">{task.title}</p>
+                    <p className="font-mono text-[11px] text-[#57534E]">
                       Work: {formatMinToTime(task.start_min)} → {formatMinToTime(task.finish_min)} ({task.duration_min}m)
                     </p>
                   </div>
 
                   <div className="text-right font-mono">
-                    <span className="text-[10px] text-slate-500 block">Priority</span>
-                    <span className="text-xs font-bold text-slate-300">
+                    <span className="block text-[10px] text-[#57534E]">Priority</span>
+                    <span className="text-xs font-bold text-[#1C1917]">
                       {task.priority_score.toFixed(1)}
                     </span>
                   </div>
