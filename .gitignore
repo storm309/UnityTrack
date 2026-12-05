@@ -49,3 +49,8 @@ Thumbs.db
 inspect_bundles.py
 app/inspect_bundles.py
 
+# Paper, Report & Local Plan
+paper/
+report/
+PROJECT_PLAN.md
+
